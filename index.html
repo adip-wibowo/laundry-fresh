@@ -478,10 +478,32 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Status Pembayaran</label>
-            <select id="ord-payment" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+            <select id="ord-payment" onchange="togglePaymentMethodUI()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
               <option value="Belum Lunas">Belum Lunas</option>
               <option value="Lunas">Lunas</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Metode Pembayaran & Kembalian Tunai (Muncul saat Lunas) -->
+        <div id="ord-payment-details" class="hidden p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-emerald-800 mb-1">Metode Pembayaran</label>
+            <select id="ord-payment-method" onchange="toggleCashInputUI()" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-sm font-semibold">
+              <option value="Tunai">Tunai (Cash)</option>
+              <option value="Transfer">Transfer Rekening</option>
+              <option value="QRIS">QRIS</option>
+            </select>
+          </div>
+          <div id="ord-cash-box" class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-emerald-800 mb-1">Uang Diterima (Rp)</label>
+              <input id="ord-cash-paid" type="number" min="0" value="0" oninput="recalcOrderTotal()" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-sm font-bold">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-emerald-800 mb-1">Kembalian</label>
+              <div id="ord-change-display" class="px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm font-extrabold text-emerald-700">Rp 0</div>
+            </div>
           </div>
         </div>
 
@@ -1126,28 +1148,42 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-bold text-slate-900">${o.customerName}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusBadge(o.orderStatus)}">${o.orderStatus}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${o.paymentStatus === 'Lunas' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${o.paymentStatus}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${o.paymentStatus === 'Lunas' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${o.paymentStatus}${o.paymentStatus === 'Lunas' && o.paymentMethod ? ' • ' + o.paymentMethod : ''}</span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">${o.invoiceNo} • ${o.orderDate} ${o.customerPhone ? '• ' + o.customerPhone : ''}</p>
             </div>
             <p class="font-extrabold text-brand-700 text-base shrink-0">${rp(o.totalPrice)}</p>
           </div>
-          <div class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5 space-y-1">
-            ${(o.items || []).map(i => `<div class="flex justify-between"><span>${i.name} (${i.qty} ${i.unit})</span><span>${rp(i.subtotal)}</span></div>`).join('')}
+          <div class="text-xs text-slate-600 space-y-1 border-t border-slate-100 pt-2.5">
+            ${(o.items || []).map(it => `<div class="flex justify-between"><span>${it.name} (${it.qty} ${it.unit})</span><span class="font-medium">${rp(it.subtotal)}</span></div>`).join('')}
             ${o.discount > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon</span><span>-${rp(o.discount)}</span></div>` : ''}
             ${o.deliveryFee > 0 ? `<div class="flex justify-between text-sky-700"><span>Antar-Jemput</span><span>+${rp(o.deliveryFee)}</span></div>` : ''}
+            ${o.notes ? `<p class="text-[11px] text-slate-400 pt-1">Catatan: ${o.notes}</p>` : ''}
           </div>
-          <div class="flex flex-wrap gap-1.5 pt-1">
-            <select onchange="quickUpdateStatus('${o.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white">
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+            <select onchange="quickUpdateStatus('${o.id}', this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold">
               ${['Antre', 'Proses', 'Selesai', 'Diambil'].map(st => `<option value="${st}" ${o.orderStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
             </select>
-            ${o.paymentStatus !== 'Lunas' ? `<button onclick="quickMarkPaid('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">Tandai Lunas</button>` : ''}
-            <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Nota / WA</button>
-            <button onclick="openOrderModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 text-brand-700 text-xs font-semibold">Edit</button>
-            <button onclick="removeOrder('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold ml-auto">Hapus</button>
+            ${o.paymentStatus !== 'Lunas' ? `<button onclick="quickMarkPaid('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">Tandai Lunas</button>` : ''}
+            <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold">Nota / WA</button>
+            <button onclick="openOrderModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Edit</button>
+            <button onclick="removeOrder('${o.id}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">Hapus</button>
           </div>
         </div>
       `).join('');
+    }
+
+    function togglePaymentMethodUI() {
+      const isPaid = document.getElementById('ord-payment').value === 'Lunas';
+      document.getElementById('ord-payment-details').classList.toggle('hidden', !isPaid);
+      if (isPaid) toggleCashInputUI();
+      recalcOrderTotal();
+    }
+
+    function toggleCashInputUI() {
+      const isCash = document.getElementById('ord-payment-method').value === 'Tunai';
+      document.getElementById('ord-cash-box').classList.toggle('hidden', !isCash);
+      recalcOrderTotal();
     }
 
     function openOrderModal(editId = null) {
@@ -1167,6 +1203,8 @@
         document.getElementById('ord-delivery').value = o.deliveryFee || 0;
         document.getElementById('ord-status').value = o.orderStatus;
         document.getElementById('ord-payment').value = o.paymentStatus;
+        document.getElementById('ord-payment-method').value = o.paymentMethod || 'Tunai';
+        document.getElementById('ord-cash-paid').value = o.cashPaid || 0;
         document.getElementById('ord-due-date').value = o.dueDate || todayStr();
         document.getElementById('ord-notes').value = o.notes || '';
         (o.items || []).forEach(it => addOrderItemRow(it.serviceId, it.qty));
@@ -1179,10 +1217,13 @@
         document.getElementById('ord-delivery').value = 0;
         document.getElementById('ord-status').value = 'Antre';
         document.getElementById('ord-payment').value = 'Belum Lunas';
+        document.getElementById('ord-payment-method').value = 'Tunai';
+        document.getElementById('ord-cash-paid').value = 0;
         document.getElementById('ord-due-date').value = todayStr();
         document.getElementById('ord-notes').value = '';
         addOrderItemRow();
       }
+      togglePaymentMethodUI();
       recalcOrderTotal();
       openModal('modal-order');
     }
@@ -1225,7 +1266,20 @@
       const deliv = Number(document.getElementById('ord-delivery').value || 0);
       const total = Math.max(0, subtotal - disc + deliv);
       document.getElementById('ord-total-display').textContent = rp(total);
-      return { subtotal, disc, deliv, total };
+
+      const cashPaid = Number(document.getElementById('ord-cash-paid')?.value || 0);
+      const change = cashPaid > total ? cashPaid - total : 0;
+      const changeEl = document.getElementById('ord-change-display');
+      if (changeEl) {
+        if (cashPaid > 0 && cashPaid < total) {
+          changeEl.textContent = `Kurang ${rp(total - cashPaid)}`;
+          changeEl.className = 'px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-extrabold text-rose-600';
+        } else {
+          changeEl.textContent = rp(change);
+          changeEl.className = 'px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm font-extrabold text-emerald-700';
+        }
+      }
+      return { subtotal, disc, deliv, total, cashPaid, change };
     }
 
     async function submitOrder(e) {
@@ -1247,8 +1301,16 @@
       const discount = Number(document.getElementById('ord-discount').value || 0);
       const deliveryFee = Number(document.getElementById('ord-delivery').value || 0);
       const totalPrice = Math.max(0, subtotal - discount + deliveryFee);
+      const paymentStatus = document.getElementById('ord-payment').value;
+      const paymentMethod = paymentStatus === 'Lunas' ? document.getElementById('ord-payment-method').value : '';
+      const cashPaid = (paymentStatus === 'Lunas' && paymentMethod === 'Tunai') ? Number(document.getElementById('ord-cash-paid').value || 0) : 0;
+      const cashChange = (paymentStatus === 'Lunas' && paymentMethod === 'Tunai' && cashPaid >= totalPrice) ? (cashPaid - totalPrice) : 0;
+
       const editId = document.getElementById('ord-id').value;
       const existing = editId ? state.orders.find(x => x.id === editId) : null;
+      const customerName = document.getElementById('ord-customer-name').value.trim();
+      const customerPhone = document.getElementById('ord-customer-phone').value.trim();
+      const notes = document.getElementById('ord-notes').value.trim();
 
       // Pastikan nomor nota selalu unik (anti ConstraintError antara Kasir & Owner)
       const uniqueSuffix = String(Math.floor(100 + Math.random() * 900)) + String(Date.now()).slice(-2);
@@ -1258,23 +1320,48 @@
       const orderObj = {
         id: editId || uid('ORD'),
         invoiceNo: existing ? existing.invoiceNo : `LF-${todayStr().replace(/-/g, '').slice(2)}-${uniqueSuffix}`,
-        customerName: document.getElementById('ord-customer-name').value.trim(),
-        customerPhone: document.getElementById('ord-customer-phone').value.trim(),
+        customerName,
+        customerPhone,
         items, subtotal, discount, deliveryFee, totalPrice,
         orderStatus: document.getElementById('ord-status').value,
-        paymentStatus: document.getElementById('ord-payment').value,
+        paymentStatus,
+        paymentMethod,
+        cashPaid,
+        cashChange,
         orderDate: existing ? existing.orderDate : todayStr(),
         dueDate: document.getElementById('ord-due-date').value,
-        notes: document.getElementById('ord-notes').value.trim(),
+        notes,
         branchCode,
         createdAt: existing ? existing.createdAt : Date.now()
       };
 
       try {
         await updateData('orders', orderObj);
+
+        // Otomatis simpan ke Data Pelanggan jika belum ada
+        if (customerName) {
+          const alreadyExists = state.rawCustomers.some(
+            c => c.name.trim().toLowerCase() === customerName.toLowerCase() &&
+                 ((!customerPhone && !c.phone) || (c.phone || '') === customerPhone)
+          );
+          if (!alreadyExists) {
+            const newCust = {
+              id: uid('CUST'),
+              name: customerName,
+              phone: customerPhone,
+              address: notes,
+              branchCode
+            };
+            await updateData('customers', newCust);
+            if (window.pushCloudDoc) {
+              Promise.resolve(window.pushCloudDoc('customers', newCust)).catch(() => {});
+            }
+          }
+        }
+
         await refreshState();
         closeModal('modal-order');
-        showToast(editId ? 'Order diperbarui.' : 'Order baru tersimpan!');
+        showToast(editId ? 'Order diperbarui.' : 'Order & data pelanggan tersimpan!');
         renderOrders();
         renderDashboard();
         // Kirim ke cloud di background agar tidak memblokir tombol simpan di HP Kasir
@@ -1358,6 +1445,14 @@
           <span>TOTAL</span>
           <span>${rp(o.totalPrice)}</span>
         </div>
+        ${o.paymentStatus === 'Lunas' && o.paymentMethod ? `
+        <div class="border-b border-dashed border-slate-300 pb-2 mb-2 space-y-0.5">
+          <div class="flex justify-between"><span>Pembayaran</span><span>${o.paymentMethod}</span></div>
+          ${o.paymentMethod === 'Tunai' && o.cashPaid > 0 ? `
+          <div class="flex justify-between"><span>Uang Diterima</span><span>${rp(o.cashPaid)}</span></div>
+          <div class="flex justify-between font-bold"><span>Kembalian</span><span>${rp(o.cashChange || 0)}</span></div>
+          ` : ''}
+        </div>` : ''}
         ${o.notes ? `<p class="border-b border-dashed border-slate-300 pb-2 mb-2">Catatan: ${o.notes}</p>` : ''}
         <p class="text-center pt-1">${state.settings.receipt_footer || 'Terima kasih telah mencuci di Laundry Fresh!'}</p>
       `;
@@ -1422,6 +1517,8 @@
         o.discount > 0 ? `Diskon: -${rp(o.discount)}` : '',
         o.deliveryFee > 0 ? `Antar-Jemput: ${rp(o.deliveryFee)}` : '',
         `*Total: ${rp(o.totalPrice)}*`,
+        o.paymentStatus === 'Lunas' && o.paymentMethod ? `Pembayaran: ${o.paymentMethod}` : '',
+        (o.paymentStatus === 'Lunas' && o.paymentMethod === 'Tunai' && o.cashPaid > 0) ? `Bayar: ${rp(o.cashPaid)} | Kembali: ${rp(o.cashChange || 0)}` : '',
         ``,
         state.settings.receipt_footer || 'Terima kasih!'
       ].filter(Boolean).join('\n');
