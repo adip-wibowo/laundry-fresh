@@ -1238,9 +1238,14 @@
       const editId = document.getElementById('ord-id').value;
       const existing = editId ? state.orders.find(x => x.id === editId) : null;
 
+      // Pastikan nomor nota selalu unik (anti ConstraintError antara Kasir & Owner)
+      const uniqueSuffix = String(Math.floor(100 + Math.random() * 900)) + String(Date.now()).slice(-2);
+      const rawCodes = (state.settings.sync_store_code || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const branchCode = existing?.branchCode || rawCodes[0] || 'UTAMA';
+
       const orderObj = {
         id: editId || uid('ORD'),
-        invoiceNo: existing ? existing.invoiceNo : `LF-${todayStr().replace(/-/g, '').slice(2)}-${String(state.orders.length + 1).padStart(3, '0')}`,
+        invoiceNo: existing ? existing.invoiceNo : `LF-${todayStr().replace(/-/g, '').slice(2)}-${uniqueSuffix}`,
         customerName: document.getElementById('ord-customer-name').value.trim(),
         customerPhone: document.getElementById('ord-customer-phone').value.trim(),
         items, subtotal, discount, deliveryFee, totalPrice,
@@ -1249,19 +1254,24 @@
         orderDate: existing ? existing.orderDate : todayStr(),
         dueDate: document.getElementById('ord-due-date').value,
         notes: document.getElementById('ord-notes').value.trim(),
+        branchCode,
         createdAt: existing ? existing.createdAt : Date.now()
       };
 
       try {
         await updateData('orders', orderObj);
-        if (window.pushCloudDoc) window.pushCloudDoc('orders', orderObj);
         await refreshState();
         closeModal('modal-order');
         showToast(editId ? 'Order diperbarui.' : 'Order baru tersimpan!');
         renderOrders();
         renderDashboard();
+        // Kirim ke cloud di background agar tidak memblokir tombol simpan di HP Kasir
+        if (window.pushCloudDoc) {
+          Promise.resolve(window.pushCloudDoc('orders', orderObj)).catch(() => {});
+        }
       } catch (err) {
-        showToast('Gagal menyimpan order: ' + err.message, 'error');
+        console.error('Submit order error:', err);
+        showToast('Gagal menyimpan order: ' + (err?.message || err), 'error');
       }
     }
 
