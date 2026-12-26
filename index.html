@@ -1898,11 +1898,29 @@
 
     async function ensureFirebase() {
       if (fbDb && currentUser) return true;
-      if (typeof __firebase_config === 'undefined') {
-        updateSyncBadge('error', 'Konfigurasi Cloud belum tersedia');
+
+      // Fallback konfigurasi Firebase untuk hosting mandiri (Netlify / GitHub Pages / HP)
+      // Ganti nilai di bawah ini dengan Firebase Config dari Firebase Console Anda
+      const MANUAL_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyCrzYbrRTV2oPyDUW8be4gYuS7DTl30kIs",
+  authDomain: "laundry-fresh-c6ec9.firebaseapp.com",
+  projectId: "laundry-fresh-c6ec9",
+  storageBucket: "laundry-fresh-c6ec9.firebasestorage.app",
+  messagingSenderId: "910171833841",
+  appId: "1:910171833841:web:dc925e14f735422ec83050"
+      };
+
+      let config = null;
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        config = JSON.parse(__firebase_config);
+      } else if (MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.projectId) {
+        config = MANUAL_FIREBASE_CONFIG;
+      } else {
+        updateSyncBadge('error', 'Konfigurasi Cloud belum diisi');
+        showToast('Isi MANUAL_FIREBASE_CONFIG di Index.html agar sync cloud aktif di hosting luar.', 'error');
         return false;
       }
-      const config = JSON.parse(__firebase_config);
+
       const app = initializeApp(config);
       fbAuth = getAuth(app);
       fbDb = getFirestore(app);
