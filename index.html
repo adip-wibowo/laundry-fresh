@@ -1934,6 +1934,47 @@
       return true;
     }
 
+    // Antrean sinkronisasi offline (disimpan di localStorage agar tidak hilang saat refresh)
+    const SYNC_QUEUE_KEY = 'lf_offline_sync_queue';
+    function getSyncQueue() {
+      try { return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]'); }
+      catch { return []; }
+    }
+    function saveSyncQueue(q) {
+      try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q)); }
+      catch {}
+    }
+    function enqueueSync(action, storeName, id, data = null) {
+      const q = getSyncQueue().filter(item => !(item.storeName === storeName && item.id === id));
+      q.push({ action, storeName, id, data, ts: Date.now() });
+      saveSyncQueue(q);
+    }
+
+    async function flushSyncQueue() {
+      if (!navigator.onLine || !activeStoreCode || !fbDb || !currentUser) return;
+      const q = getSyncQueue();
+      if (q.length === 0) return;
+
+      const remaining = [];
+      for (const item of q) {
+        try {
+          const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${item.storeName}`, item.id);
+          if (item.action === 'delete') {
+            await deleteDoc(ref);
+          } else {
+            await setDoc(ref, item.data);
+          }
+        } catch (err) {
+          console.error('Flush sync item failed:', err);
+          remaining.push(item);
+        }
+      }
+      saveSyncQueue(remaining);
+      if (q.length > 0 && remaining.length === 0) {
+        showToast(`✅ ${q.length} data offline berhasil disinkronkan ke Owner!`);
+      }
+    }
+
     function stopListeners() {
       unsubscribers.forEach(u => { try { u(); } catch (_) {} });
       unsubscribers = [];
@@ -1946,12 +1987,20 @@
         .filter(Boolean);
       if (codes.length === 0) return;
 
+      activeStoreCode = codes[0];
+      if (!navigator.onLine) {
+        updateSyncBadge('offline', 'Offline (Data Disimpan Lokal)');
+        return;
+      }
+
       updateSyncBadge('connecting', 'Menghubungkan...');
       try {
         const ok = await ensureFirebase();
         if (!ok) return;
         stopListeners();
-        activeStoreCode = codes[0];
+
+        // Kirim semua data yang sempat dicatat saat offline
+        await flushSyncQueue();
 
         const stores = ['orders', 'expenses', 'services', 'customers'];
         codes.forEach((branchCode) => {
@@ -1982,36 +2031,62 @@
               updateSyncBadge('online', `Terhubung (${label})`);
             }, (err) => {
               console.error('Sync error:', err);
-              updateSyncBadge('error', 'Gagal Sinkronisasi');
+              const reason = err?.code || err?.message || 'Unknown error';
+              updateSyncBadge('error', `Gagal (${reason})`);
+              showToast(`Gagal Sinkronisasi: ${reason}`, 'error');
             });
             unsubscribers.push(unsub);
           });
         });
       } catch (err) {
         console.error(err);
-        updateSyncBadge('error', 'Koneksi Gagal');
+        const reason = err?.code || err?.message || 'Unknown error';
+        updateSyncBadge('error', `Koneksi Gagal (${reason})`);
+        showToast(`Koneksi Gagal: ${reason}`, 'error');
       }
     };
 
     window.pushCloudDoc = async function(storeName, data) {
-      if (!activeStoreCode || !fbDb || !currentUser || !data?.id) return;
+      if (!data?.id) return;
+      if (!navigator.onLine || !activeStoreCode || !fbDb || !currentUser) {
+        enqueueSync('set', storeName, data.id, data);
+        return;
+      }
       try {
         const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${storeName}`, data.id);
         await setDoc(ref, data);
       } catch (err) {
-        console.error('Push sync failed:', err);
+        console.error('Push sync failed, queued for retry:', err);
+        enqueueSync('set', storeName, data.id, data);
       }
     };
 
     window.deleteCloudDoc = async function(storeName, id) {
-      if (!activeStoreCode || !fbDb || !currentUser || !id) return;
+      if (!id) return;
+      if (!navigator.onLine || !activeStoreCode || !fbDb || !currentUser) {
+        enqueueSync('delete', storeName, id, null);
+        return;
+      }
       try {
         const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${storeName}`, id);
         await deleteDoc(ref);
       } catch (err) {
-        console.error('Delete sync failed:', err);
+        console.error('Delete sync failed, queued for retry:', err);
+        enqueueSync('delete', storeName, id, null);
       }
     };
+
+    // Otomatis kirim data tertunda begitu HP kembali online
+    window.addEventListener('online', async () => {
+      if (state.settings.sync_store_code) {
+        await window.startCloudSync(state.settings.sync_store_code, state.settings.sync_role || 'kasir');
+      }
+    });
+    window.addEventListener('offline', () => {
+      if (state.settings.sync_store_code) {
+        updateSyncBadge('offline', 'Offline (Data Disimpan Lokal)');
+      }
+    });
 
     window.saveAndConnectSync = async function() {
       const code = document.getElementById('sync-store-code').value.trim().toUpperCase();
