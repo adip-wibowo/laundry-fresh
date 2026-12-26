@@ -353,12 +353,12 @@
               <label class="w-full py-2.5 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer border border-brand-200">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 Restore dari File Backup
-                <input type="file" accept=".json,application/json" onchange="handleImportDB(event)" class="hidden">
-              </label>
-            </div>
-
-            <div class="pt-2 border-t border-slate-100">
-              <p class="text-[11px] text-slate-400">Tip Instalasi PWA di iOS/Safari: tekan tombol Bagikan (Share) → pilih "Tambah ke Layar Utama".</p>
+            <div class="pt-2 border-t border-slate-100 space-y-2.5">
+              <button type="button" onclick="triggerInstallFromSettings()" class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                Install Aplikasi di HP / Desktop
+              </button>
+              <p class="text-[11px] text-slate-400">Android Chrome: tekan <strong>⋮</strong> → <em>Instal aplikasi</em>. iPhone Safari: tekan <strong>Share</strong> → <em>Tambah ke Layar Utama</em>.</p>
             </div>
           </div>
 
@@ -1929,6 +1929,19 @@
     document.getElementById('btn-install-banner').addEventListener('click', triggerInstall);
     document.getElementById('btn-install-desktop').addEventListener('click', triggerInstall);
     window.addEventListener('appinstalled', () => showToast('Laundry Fresh berhasil diinstal!'));
+
+    window.triggerInstallFromSettings = async function() {
+      if (deferredPrompt) {
+        await triggerInstall();
+        return;
+      }
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      if (isIOS) {
+        showToast('Di iPhone/Safari: tekan ikon Bagikan (Share) → pilih "Tambah ke Layar Utama".');
+      } else {
+        showToast('Di HP Android/Chrome: tekan menu titik tiga (⋮) di pojok kanan atas → pilih "Instal aplikasi" atau "Tambahkan ke layar utama".');
+      }
+    };
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
