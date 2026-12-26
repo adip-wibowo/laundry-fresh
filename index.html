@@ -1999,7 +1999,14 @@
         await importDatabase(payload);
         await refreshState();
         renderSettings();
-        showToast('Database berhasil di-restore!');
+
+        // Otomatis sinkronkan seluruh data hasil restore ke Cloud (agar Kasir & Owner sama)
+        if (window.syncAllLocalToCloud && state.settings.sync_store_code) {
+          showToast('Restore berhasil! Menyinkronkan data ke Kasir/Owner...');
+          await window.syncAllLocalToCloud();
+        } else {
+          showToast('Database berhasil di-restore!');
+        }
       } catch (err) {
         showToast('Gagal restore: ' + err.message, 'error');
       } finally {
@@ -2373,6 +2380,33 @@
         console.error('Delete sync failed, queued for retry:', err);
         enqueueSync('delete', storeName, id, null);
       }
+    };
+
+    // Sinkronkan seluruh data lokal ke Cloud (dipakai saat Restore Backup)
+    window.syncAllLocalToCloud = async function() {
+      const storeCodeInput = state.settings.sync_store_code || '';
+      if (!storeCodeInput) return;
+
+      if (!activeStoreCode || !fbDb || !currentUser) {
+        await window.startCloudSync(storeCodeInput, state.settings.sync_role || 'kasir');
+      }
+      if (!navigator.onLine || !activeStoreCode || !fbDb || !currentUser) {
+        showToast('Data ter-restore lokal. Akan disinkronkan saat online.', 'error');
+        return;
+      }
+
+      const stores = ['orders', 'expenses', 'services', 'customers'];
+      let uploaded = 0;
+      for (const storeName of stores) {
+        const items = await getAllData(storeName);
+        for (const item of items) {
+          if (!item?.id) continue;
+          const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${storeName}`, item.id);
+          await setDoc(ref, item);
+          uploaded++;
+        }
+      }
+      showToast(`✅ ${uploaded} data hasil restore berhasil disinkronkan ke Cloud!`);
     };
 
     // Otomatis kirim data tertunda begitu HP kembali online
