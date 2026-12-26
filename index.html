@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Laundry Fresh — Kasir & Manajemen Laundry Offline</title>
+  <meta name="theme-color" content="#0284c7">
+  <meta name="description" content="Aplikasi manajemen laundry offline-first berbasis IndexedDB dan PWA.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230284c7'/%3E%3Ccircle cx='96' cy='102' r='48' fill='none' stroke='%23ffffff' stroke-width='12'/%3E%3Cpath d='M58 106c12-14 26 14 38 0s26 14 38 0' fill='none' stroke='%23bae6fd' stroke-width='10' stroke-linecap='round'/%3E%3Crect x='54' y='34' width='84' height='14' rx='7' fill='%23ffffff'/%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+    .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      @page { margin: 0; }
+      body { margin: 0; padding: 0; background: #fff !important; }
+      body > *:not(#modal-receipt) { display: none !important; }
+      #modal-receipt { position: static !important; display: block !important; background: transparent !important; padding: 0 !important; }
+      #modal-receipt > div { box-shadow: none !important; max-width: 100% !important; max-height: none !important; border-radius: 0 !important; }
+      #modal-receipt .print-hidden { display: none !important; }
+      #receipt-print-area { width: 100%; max-width: 300px; margin: 0 auto; padding: 12px; color: #000 !important; font-family: monospace; overflow: visible !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- ================= DESKTOP SIDEBAR ================= -->
+  <aside class="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 bg-white border-r border-slate-200 z-30">
+    <div class="p-5 flex items-center gap-3 border-b border-slate-100">
+      <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z"/><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 13.5c1.5-2 3 2 4.5 0s3 2 4.5 0"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h.01M12 7h.01"/></svg>
+      </div>
+      <div>
+        <h1 id="sidebar-shop-name" class="font-bold text-slate-900 leading-tight">Laundry Fresh</h1>
+        <p class="text-xs text-emerald-600 font-medium flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Offline-Ready DB
+        </p>
+      </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto" id="desktop-nav">
+      <!-- Diisi oleh JS -->
+    </nav>
+    <div class="p-4 border-t border-slate-100">
+      <button id="btn-install-desktop" class="hidden w-full mb-2 py-2.5 px-3 rounded-xl bg-brand-50 text-brand-700 hover:bg-brand-100 font-semibold text-xs flex items-center justify-center gap-2 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        Install Aplikasi (PWA)
+      </button>
+      <p class="text-[11px] text-slate-400 text-center">Penyimpanan Lokal • IndexedDB</p>
+    </div>
+  </aside>
+
+  <!-- ================= MOBILE HEADER ================= -->
+  <header class="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z"/><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 13.5c1.5-2 3 2 4.5 0s3 2 4.5 0"/></svg>
+      </div>
+      <div>
+        <h1 id="mobile-shop-name" class="font-bold text-sm text-slate-900 leading-tight">Laundry Fresh</h1>
+        <p id="mobile-page-title" class="text-[11px] text-slate-500 font-medium">Dashboard</p>
+      </div>
+    </div>
+    <button onclick="openOrderModal()" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-95 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      Order
+    </button>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="flex-1 md:ml-64 pb-24 md:pb-8">
+    <div class="max-w-6xl mx-auto p-4 md:p-6 lg:p-8">
+
+      <!-- Branch Switcher Bar (Muncul otomatis jika Owner memantau > 1 cabang) -->
+      <div id="branch-switcher-bar" class="hidden mb-4 p-3 rounded-2xl bg-white border border-brand-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span>
+          <span>Filter Cabang (Mode Owner):</span>
+        </div>
+        <select id="active-branch-select" onchange="onBranchSwitch()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+          <option value="ALL">Semua Cabang (Gabungan)</option>
+        </select>
+      </div>
+
+      <!-- Offline / Install Banner -->
+      <div id="install-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-brand-600 to-sky-500 text-white flex items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-semibold">Pasang Laundry Fresh di HP</p>
+            <p class="text-xs text-sky-100">Akses cepat & berjalan 100% tanpa internet.</p>
+          </div>
+        </div>
+        <button id="btn-install-banner" class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-bold text-xs shrink-0 shadow-sm active:scale-95 transition">Install</button>
+      </div>
+
+      <!-- VIEW: DASHBOARD -->
+      <section id="view-dashboard" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-900">Ringkasan Operasional</h2>
+            <p class="text-sm text-slate-500" id="dashboard-date-label">Memuat data...</p>
+          </div>
+          <button onclick="openOrderModal()" class="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Buat Order Baru
+          </button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" id="dashboard-kpi">
+          <!-- Diisi oleh JS -->
+        </div>
+
+        <!-- Recent Orders -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 md:p-5 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-bold text-slate-900">Order Terbaru</h3>
+            <button onclick="navigate('orders')" class="text-xs font-semibold text-brand-600 hover:text-brand-700">Lihat Semua →</button>
+          </div>
+          <div id="dashboard-recent-orders" class="divide-y divide-slate-100">
+            <!-- Diisi oleh JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ORDERS / TRANSAKSI -->
+      <section id="view-orders" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-900">Transaksi Order</h2>
+            <p class="text-sm text-slate-500">Kelola cucian masuk, status proses, diskon & antar-jemput.</p>
+          </div>
+          <button onclick="openOrderModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Order Baru
+          </button>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2 relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+              <input id="order-search" type="text" oninput="renderOrders()" placeholder="Cari no. nota, nama pelanggan, atau HP..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm">
+            </div>
+            <select id="order-sort" onchange="renderOrders()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="newest">Terbaru</option>
+              <option value="oldest">Terlama</option>
+              <option value="highest">Total Tertinggi</option>
+              <option value="unpaid">Belum Lunas Dulu</option>
+            </select>
+          </div>
+          <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5" id="order-status-filters">
+            <!-- Diisi JS -->
+          </div>
+        </div>
+
+        <!-- Orders List -->
+        <div id="orders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Diisi oleh JS -->
+        </div>
+      </section>
+
+      <!-- VIEW: PENGELUARAN OPERASIONAL -->
+      <section id="view-expenses" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-900">Pengeluaran Operasional</h2>
+            <p class="text-sm text-slate-500">Catat beli deterjen, parfum, listrik, air, gaji, dan biaya lainnya.</p>
+          </div>
+          <button onclick="openExpenseModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Catat Pengeluaran
+          </button>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="expense-search" type="text" oninput="renderExpenses()" placeholder="Cari keterangan pengeluaran..." class="sm:col-span-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 text-sm">
+          <select id="expense-cat-filter" onchange="renderExpenses()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none">
+            <option value="ALL">Semua Kategori</option>
+            <option value="Bahan Baku">Bahan Baku (Deterjen/Parfum)</option>
+            <option value="Utilitas">Utilitas (Listrik/Air/Gas)</option>
+            <option value="Gaji">Gaji Karyawan</option>
+            <option value="Antar-Jemput">Operasional Antar-Jemput</option>
+            <option value="Perawatan">Perawatan Mesin</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div id="expenses-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- VIEW: DATA MASTER (LAYANAN & PELANGGAN) -->
+      <section id="view-master" class="hidden space-y-5">
+        <div>
+          <h2 class="text-xl md:text-2xl font-bold text-slate-900">Data Master</h2>
+          <p class="text-sm text-slate-500">Kelola daftar layanan laundry dan database pelanggan tetap.</p>
+        </div>
+
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70">
+          <button onclick="switchMasterTab('services')" id="tab-services" class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-slate-900 shadow-sm">Layanan & Harga</button>
+          <button onclick="switchMasterTab('customers')" id="tab-customers" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900">Pelanggan</button>
+        </div>
+
+        <!-- Master Services -->
+        <div id="master-services-panel" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <input id="service-search" type="text" oninput="renderServices()" placeholder="Cari layanan..." class="w-full sm:w-72 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            <button onclick="openServiceModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm">
+              + Tambah Layanan
+            </button>
+          </div>
+          <div id="services-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Master Customers -->
+        <div id="master-customers-panel" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <input id="customer-search" type="text" oninput="renderCustomers()" placeholder="Cari nama atau nomor HP..." class="w-full sm:w-72 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            <button onclick="openCustomerModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm">
+              + Tambah Pelanggan
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div id="customers-list" class="divide-y divide-slate-100"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: LAPORAN -->
+      <section id="view-reports" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-900">Laporan Keuangan</h2>
+            <p class="text-sm text-slate-500">Rekap omzet, diskon, biaya antar-jemput, pengeluaran & laba bersih.</p>
+          </div>
+          <button onclick="exportReportCSV()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm">
+            Unduh Rekap CSV
+          </button>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+            <input id="report-start" type="date" onchange="renderReports()" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+            <input id="report-end" type="date" onchange="renderReports()" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50">
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setReportRange('today')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Hari Ini</button>
+            <button onclick="setReportRange('month')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Bulan Ini</button>
+            <button onclick="setReportRange('all')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Semua</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" id="report-kpi"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="font-bold text-slate-900">Rincian Arus Kas</h3>
+            <div id="report-breakdown" class="space-y-2.5 text-sm"></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="font-bold text-slate-900">Status Cucian</h3>
+            <div id="report-status-summary" class="space-y-2.5 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: PENGATURAN & BACKUP -->
+      <section id="view-settings" class="hidden space-y-5">
+        <div>
+          <h2 class="text-xl md:text-2xl font-bold text-slate-900">Pengaturan & Backup</h2>
+          <p class="text-sm text-slate-500">Atur identitas toko dan amankan database lokal Anda secara berkala.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Profil Toko -->
+          <form onsubmit="saveSettings(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h3 class="font-bold text-slate-900">Identitas Usaha</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Laundry</label>
+              <input id="set-shop-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor WhatsApp Toko</label>
+              <input id="set-shop-phone" type="text" placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label>
+              <textarea id="set-shop-address" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan Kaki Nota</label>
+              <input id="set-receipt-footer" type="text" placeholder="Terima kasih telah mencuci di Laundry Fresh!" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm">Simpan Identitas</button>
+          </form>
+
+          <!-- Backup & Restore -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h3 class="font-bold text-slate-900">Backup & Restore Database</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">Seluruh data tersimpan langsung di perangkat Anda menggunakan <strong>IndexedDB</strong>. Lakukan backup ke file <code>.json</code> secara berkala untuk berjaga-jaga jika Anda membersihkan data browser atau pindah HP.</p>
+
+            <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-center" id="db-stats">
+              <!-- Diisi JS -->
+            </div>
+
+            <div class="space-y-2.5">
+              <button onclick="handleExportDB()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Backup Database (.json)
+              </button>
+              <label class="w-full py-2.5 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer border border-brand-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Restore dari File Backup
+                <input type="file" accept=".json,application/json" onchange="handleImportDB(event)" class="hidden">
+              </label>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100">
+              <p class="text-[11px] text-slate-400">Tip Instalasi PWA di iOS/Safari: tekan tombol Bagikan (Share) → pilih "Tambah ke Layar Utama".</p>
+            </div>
+          </div>
+
+          <!-- Sinkronisasi Cloud Real-Time (Kasir <-> Owner) -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-brand-200 shadow-sm p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                  <span>☁️</span> Sinkronisasi Real-Time (Kasir ↔ Owner)
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Masukkan <strong>Kode Toko</strong> yang sama di HP Kasir dan HP Owner agar transaksi & pengeluaran otomatis terpantau.</p>
+              </div>
+              <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold self-start sm:self-auto">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span> Tidak Aktif
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Toko / Cabang</label>
+                <input id="sync-store-code" type="text" placeholder="Kasir: LF-CBG1 | Owner: LF-CBG1, LF-CBG2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Peran Perangkat Ini</label>
+                <select id="sync-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+                  <option value="kasir">Kasir (1 Cabang)</option>
+                  <option value="owner">Owner (Bisa Multi-Cabang)</option>
+                </select>
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="button" onclick="saveAndConnectSync()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition">
+                  Hubungkan
+                </button>
+                <button type="button" onclick="disconnectSync()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-sm transition">
+                  Putus
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              *Untuk Owner dengan 2+ cabang: pisahkan Kode Cabang dengan koma (contoh: <code>LF-CABANG-1, LF-CABANG-2</code>). Dropdown <strong>Semua Cabang / Cabang 1 / Cabang 2</strong> akan otomatis muncul di atas.
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ================= MOBILE BOTTOM NAVIGATION ================= -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 safe-pb flex items-center justify-around px-1 py-1.5">
+    <!-- Diisi oleh JS -->
+  </nav>
+
+  <!-- ================= MODAL: ORDER FORM ================= -->
+  <div id="modal-order" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 id="modal-order-title" class="font-bold text-slate-900">Buat Order Baru</h3>
+        <button onclick="closeModal('modal-order')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form id="form-order" onsubmit="submitOrder(event)" class="flex-1 overflow-y-auto p-5 space-y-4">
+        <input type="hidden" id="ord-id">
+
+        <!-- Pelanggan -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Pelanggan Tersimpan</label>
+            <select id="ord-customer-select" onchange="fillCustomerFromSelect()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+              <option value="">-- Pelanggan Baru / Ketik Manual --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp / HP</label>
+            <input id="ord-customer-phone" type="tel" placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelanggan *</label>
+          <input id="ord-customer-name" type="text" required placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+
+        <!-- Item Layanan -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-600">Item Layanan *</label>
+            <button type="button" onclick="addOrderItemRow()" class="text-xs font-semibold text-brand-600 hover:text-brand-700">+ Tambah Baris</button>
+          </div>
+          <div id="ord-items-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Diskon & Antar-Jemput -->
+        <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Diskon (Rp)</label>
+            <input id="ord-discount" type="number" min="0" value="0" oninput="recalcOrderTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Biaya Antar-Jemput (Rp)</label>
+            <input id="ord-delivery" type="number" min="0" value="0" oninput="recalcOrderTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm">
+          </div>
+        </div>
+
+        <!-- Status & Pembayaran -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Cucian</label>
+            <select id="ord-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+              <option value="Antre">Antre</option>
+              <option value="Proses">Proses</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Diambil">Diambil</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Pembayaran</label>
+            <select id="ord-payment" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+              <option value="Belum Lunas">Belum Lunas</option>
+              <option value="Lunas">Lunas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Estimasi Selesai</label>
+            <input id="ord-due-date" type="date" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Pewangi/Alamat Antar)</label>
+            <input id="ord-notes" type="text" placeholder="Contoh: Jemput jam 15.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+          </div>
+        </div>
+
+        <!-- Summary Box -->
+        <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-between">
+          <span class="text-xs font-semibold text-brand-800">Total Tagihan Akhir</span>
+          <span id="ord-total-display" class="text-lg font-extrabold text-brand-700">Rp 0</span>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-order')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm">Simpan Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: EXPENSE ================= -->
+  <div id="modal-expense" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-expense-title" class="font-bold text-slate-900">Catat Pengeluaran</h3>
+        <button onclick="closeModal('modal-expense')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form onsubmit="submitExpense(event)" class="p-5 space-y-4">
+        <input type="hidden" id="exp-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal *</label>
+          <input id="exp-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori *</label>
+          <select id="exp-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+            <option value="Bahan Baku">Bahan Baku (Deterjen/Parfum)</option>
+            <option value="Utilitas">Utilitas (Listrik/Air/Gas)</option>
+            <option value="Gaji">Gaji Karyawan</option>
+            <option value="Antar-Jemput">Operasional Antar-Jemput</option>
+            <option value="Perawatan">Perawatan Mesin</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp) *</label>
+          <input id="exp-amount" type="number" min="1" required placeholder="50000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan *</label>
+          <input id="exp-desc" type="text" required placeholder="Beli deterjen cair 5 liter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('modal-expense')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SERVICE ================= -->
+  <div id="modal-service" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-service-title" class="font-bold text-slate-900">Tambah Layanan</h3>
+        <button onclick="closeModal('modal-service')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form onsubmit="submitService(event)" class="p-5 space-y-4">
+        <input type="hidden" id="srv-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Layanan *</label>
+          <input id="srv-name" type="text" required placeholder="Cuci Setrika Reguler" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Harga (Rp) *</label>
+            <input id="srv-price" type="number" min="100" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Satuan *</label>
+            <select id="srv-unit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+              <option value="kg">kg</option>
+              <option value="pcs">pcs</option>
+              <option value="meter">meter</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Estimasi Waktu (Jam)</label>
+          <input id="srv-duration" type="number" min="1" value="48" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('modal-service')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CUSTOMER ================= -->
+  <div id="modal-customer" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-customer-title" class="font-bold text-slate-900">Tambah Pelanggan</h3>
+        <button onclick="closeModal('modal-customer')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <form onsubmit="submitCustomer(event)" class="p-5 space-y-4">
+        <input type="hidden" id="cust-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap *</label>
+          <input id="cust-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp / HP</label>
+          <input id="cust-phone" type="tel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Antar-Jemput</label>
+          <textarea id="cust-address" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('modal-customer')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: RECEIPT ================= -->
+  <div id="modal-receipt" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="print-hidden px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-sm">Nota Transaksi</h3>
+        <button onclick="closeModal('modal-receipt')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg">✕</button>
+      </div>
+      <div id="receipt-print-area" class="p-5 overflow-y-auto text-xs font-mono space-y-2 text-slate-800"></div>
+      <div class="print-hidden p-3.5 border-t border-slate-100 grid grid-cols-2 gap-2">
+        <button onclick="sendReceiptWhatsApp()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs">Kirim WhatsApp</button>
+        <button onclick="printReceipt()" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs">Cetak Nota</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIRM DELETE ================= -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl p-5 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-lg font-bold">!</div>
+      <div>
+        <h4 class="font-bold text-slate-900">Konfirmasi Hapus</h4>
+        <p id="confirm-message" class="text-xs text-slate-500 mt-1">Data yang dihapus tidak dapat dikembalikan.</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeModal('modal-confirm')" class="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Batal</button>
+        <button id="confirm-yes-btn" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST ================= -->
+  <div id="toast" class="hidden fixed top-4 right-4 z-[70] max-w-xs px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition"></div>
+
+  <!-- ================= MODAL: AKTIVASI PERANGKAT ================= -->
+  <div id="modal-activation" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/95 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-5 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-md">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      </div>
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-900">Aktivasi Perangkat</h3>
+        <p class="text-xs text-slate-500 mt-1">Perangkat ini belum diaktifkan. Kirim <strong>ID Perangkat</strong> di bawah ke admin untuk mendapatkan kode aktivasi.</p>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+        <div class="text-left">
+          <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">ID Perangkat</p>
+          <p id="act-device-id" class="font-mono font-extrabold text-sm text-slate-900 tracking-wider">LF-XXXX-XXXX</p>
+        </div>
+        <button type="button" onclick="copyDeviceId()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition">Salin</button>
+      </div>
+
+      <form onsubmit="submitActivation(event)" class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Aktivasi</label>
+          <input id="act-code-input" type="text" required placeholder="XXXX-XXXX" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 font-mono text-center text-sm font-bold uppercase tracking-widest">
+        </div>
+        <p id="act-error" class="hidden text-xs text-rose-600 font-semibold text-center"></p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm active:scale-95 transition">Aktifkan Sekarang</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       1. DATABASE ENGINE (INDEXEDDB)
+       ========================================================= */
+    const DB_NAME = 'LaundryFreshDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    function createObjectStores(database) {
+      if (!database.objectStoreNames.contains('services')) {
+        const s = database.createObjectStore('services', { keyPath: 'id' });
+        s.createIndex('name', 'name', { unique: false });
+      }
+      if (!database.objectStoreNames.contains('customers')) {
+        const c = database.createObjectStore('customers', { keyPath: 'id' });
+        c.createIndex('name', 'name', { unique: false });
+        c.createIndex('phone', 'phone', { unique: false });
+      }
+      if (!database.objectStoreNames.contains('orders')) {
+        const o = database.createObjectStore('orders', { keyPath: 'id' });
+        o.createIndex('invoiceNo', 'invoiceNo', { unique: true });
+        o.createIndex('orderStatus', 'orderStatus', { unique: false });
+        o.createIndex('orderDate', 'orderDate', { unique: false });
+      }
+      if (!database.objectStoreNames.contains('expenses')) {
+        const e = database.createObjectStore('expenses', { keyPath: 'id' });
+        e.createIndex('date', 'date', { unique: false });
+        e.createIndex('category', 'category', { unique: false });
+      }
+      if (!database.objectStoreNames.contains('settings')) {
+        database.createObjectStore('settings', { keyPath: 'key' });
+      }
+    }
+
+    function migrateDatabase(event) {
+      const database = event.target.result;
+      createObjectStores(database);
+    }
+
+    function createDatabase() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = migrateDatabase;
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function initDB() {
+      db = await createDatabase();
+      await seedInitialData();
+      return db;
+    }
+
+    function addData(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).add(data);
+        tx.oncomplete = () => resolve(data);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function updateData(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(data);
+        tx.oncomplete = () => resolve(data);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function getData(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getAllData(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteData(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function clearStore(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function countData(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).count();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function searchData(storeName, predicate) {
+      const all = await getAllData(storeName);
+      return all.filter(predicate);
+    }
+
+    async function exportDatabase() {
+      const stores = ['services', 'customers', 'orders', 'expenses', 'settings'];
+      const payload = {
+        databaseName: DB_NAME,
+        schemaVersion: DB_VERSION,
+        backupDate: new Date().toISOString(),
+        data: {}
+      };
+      for (const s of stores) {
+        payload.data[s] = await getAllData(s);
+      }
+      return payload;
+    }
+
+    async function importDatabase(payload) {
+      if (!payload || payload.databaseName !== DB_NAME || !payload.data) {
+        throw new Error('Format file backup tidak valid untuk Laundry Fresh.');
+      }
+      const stores = ['services', 'customers', 'orders', 'expenses', 'settings'];
+      for (const s of stores) {
+        if (Array.isArray(payload.data[s])) {
+          await clearStore(s);
+          for (const item of payload.data[s]) {
+            await updateData(s, item);
+          }
+        }
+      }
+      return true;
+    }
+
+    /* Data awal jika database masih kosong */
+    async function seedInitialData() {
+      const srvCount = await countData('services');
+      if (srvCount === 0) {
+        const defaults = [
+          { id: uid('SRV'), name: 'Cuci Kering Lipat', unit: 'kg', price: 6000, durationHours: 48 },
+          { id: uid('SRV'), name: 'Cuci Setrika Reguler', unit: 'kg', price: 8000, durationHours: 48 },
+          { id: uid('SRV'), name: 'Cuci Setrika Express', unit: 'kg', price: 12000, durationHours: 12 },
+          { id: uid('SRV'), name: 'Setrika Saja', unit: 'kg', price: 5000, durationHours: 24 },
+          { id: uid('SRV'), name: 'Bedcover / Selimut Besar', unit: 'pcs', price: 25000, durationHours: 72 }
+        ];
+        for (const s of defaults) await addData('services', s);
+      }
+      const shopName = await getData('settings', 'shop_name');
+      if (!shopName) {
+        await updateData('settings', { key: 'shop_name', value: 'Laundry Fresh' });
+        await updateData('settings', { key: 'shop_phone', value: '' });
+        await updateData('settings', { key: 'shop_address', value: '' });
+        await updateData('settings', { key: 'receipt_footer', value: 'Terima kasih telah mencuci di Laundry Fresh!' });
+      }
+    }
+
+    /* =========================================================
+       2. STATE & HELPERS
+       ========================================================= */
+    const state = {
+      route: 'dashboard',
+      orderFilter: 'ALL',
+      masterTab: 'services',
+      activeBranch: 'ALL',
+      services: [],
+      customers: [],
+      orders: [],
+      expenses: [],
+      rawOrders: [],
+      rawExpenses: [],
+      rawServices: [],
+      rawCustomers: [],
+      settings: { shop_name: 'Laundry Fresh', shop_phone: '', shop_address: '', receipt_footer: '' },
+      activeReceiptOrder: null
+    };
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+      { id: 'orders', label: 'Transaksi', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' },
+      { id: 'expenses', label: 'Biaya', icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z' },
+      { id: 'master', label: 'Master', icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10' },
+      { id: 'reports', label: 'Laporan', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+      { id: 'settings', label: 'Pengaturan', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z' }
+    ];
+
+    function uid(prefix = 'ID') {
+      return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    }
+
+    function rp(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function statusBadge(st) {
+      const map = {
+        'Antre': 'bg-amber-100 text-amber-700',
+        'Proses': 'bg-sky-100 text-sky-700',
+        'Selesai': 'bg-emerald-100 text-emerald-700',
+        'Diambil': 'bg-slate-200 text-slate-700'
+      };
+      return map[st] || 'bg-slate-100 text-slate-600';
+    }
+
+    function openModal(id) {
+      document.getElementById(id)?.classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id)?.classList.add('hidden');
+    }
+
+    function confirmDelete(msg, onConfirm) {
+      document.getElementById('confirm-message').textContent = msg;
+      const btn = document.getElementById('confirm-yes-btn');
+      btn.onclick = async () => {
+        closeModal('modal-confirm');
+        await onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `fixed top-4 right-4 z-[70] max-w-xs px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition ${type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function filterByActiveBranch(arr) {
+      if (state.activeBranch === 'ALL') return arr;
+      return arr.filter(item => (item.branchCode || 'UTAMA') === state.activeBranch);
+    }
+
+    function updateBranchSwitcherUI() {
+      const bar = document.getElementById('branch-switcher-bar');
+      const sel = document.getElementById('active-branch-select');
+      if (!bar || !sel) return;
+
+      const rawCodes = (state.settings.sync_store_code || '')
+        .split(',')
+        .map(s => s.trim().toUpperCase())
+        .filter(Boolean);
+
+      if ((state.settings.sync_role === 'owner') && rawCodes.length > 1) {
+        bar.classList.remove('hidden');
+        sel.innerHTML = `<option value="ALL">Semua Cabang (${rawCodes.length} Gabungan)</option>` +
+          rawCodes.map(c => `<option value="${c}" ${state.activeBranch === c ? 'selected' : ''}>Cabang: ${c}</option>`).join('');
+      } else {
+        bar.classList.add('hidden');
+        state.activeBranch = 'ALL';
+      }
+    }
+
+    window.onBranchSwitch = function() {
+      const sel = document.getElementById('active-branch-select');
+      state.activeBranch = sel ? sel.value : 'ALL';
+      state.orders = filterByActiveBranch(state.rawOrders);
+      state.expenses = filterByActiveBranch(state.rawExpenses);
+      state.services = filterByActiveBranch(state.rawServices);
+      state.customers = filterByActiveBranch(state.rawCustomers);
+      if (state.route === 'dashboard') renderDashboard();
+      if (state.route === 'orders') renderOrders();
+      if (state.route === 'expenses') renderExpenses();
+      if (state.route === 'master') { renderServices(); renderCustomers(); }
+      if (state.route === 'reports') renderReports();
+    };
+
+    async function refreshState() {
+      const [services, customers, orders, expenses, settingsArr] = await Promise.all([
+        getAllData('services'),
+        getAllData('customers'),
+        getAllData('orders'),
+        getAllData('expenses'),
+        getAllData('settings')
+      ]);
+      settingsArr.forEach(s => { state.settings[s.key] = s.value; });
+
+      state.rawServices = services;
+      state.rawCustomers = customers;
+      state.rawOrders = orders;
+      state.rawExpenses = expenses;
+
+      updateBranchSwitcherUI();
+      state.services = filterByActiveBranch(services);
+      state.customers = filterByActiveBranch(customers);
+      state.orders = filterByActiveBranch(orders);
+      state.expenses = filterByActiveBranch(expenses);
+
+      document.getElementById('sidebar-shop-name').textContent = state.settings.shop_name || 'Laundry Fresh';
+      document.getElementById('mobile-shop-name').textContent = state.settings.shop_name || 'Laundry Fresh';
+    }
+
+    /* =========================================================
+       3. NAVIGATION & RENDERING
+       ========================================================= */
+    function renderNav() {
+      const desktop = document.getElementById('desktop-nav');
+      const mobile = document.getElementById('mobile-nav');
+      desktop.innerHTML = NAV_ITEMS.map(item => `
+        <button onclick="navigate('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${state.route === item.id ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-50'}">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/></svg>
+          ${item.label}
+        </button>
+      `).join('');
+
+      mobile.innerHTML = NAV_ITEMS.map(item => `
+        <button onclick="navigate('${item.id}')" class="flex flex-col items-center justify-center px-2 py-1 rounded-xl min-w-[54px] transition ${state.route === item.id ? 'text-brand-600 font-bold' : 'text-slate-400 font-medium'}">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="${state.route === item.id ? '2.3' : '1.8'}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/></svg>
+          <span class="text-[10px] mt-0.5">${item.label}</span>
+        </button>
+      `).join('');
+    }
+
+    async function navigate(route) {
+      state.route = route;
+      document.querySelectorAll('main section[id^="view-"]').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${route}`).classList.remove('hidden');
+      const navObj = NAV_ITEMS.find(n => n.id === route);
+      document.getElementById('mobile-page-title').textContent = navObj ? navObj.label : 'Laundry Fresh';
+      renderNav();
+
+      if (route === 'dashboard') renderDashboard();
+      if (route === 'orders') renderOrders();
+      if (route === 'expenses') renderExpenses();
+      if (route === 'master') { renderServices(); renderCustomers(); }
+      if (route === 'reports') renderReports();
+      if (route === 'settings') renderSettings();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderDashboard() {
+      const today = todayStr();
+      document.getElementById('dashboard-date-label').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+      const todayOrders = state.orders.filter(o => o.orderDate === today);
+      const todayRevenue = todayOrders.filter(o => o.paymentStatus === 'Lunas').reduce((a, b) => a + b.totalPrice, 0);
+      const todayExpense = state.expenses.filter(e => e.date === today).reduce((a, b) => a + b.amount, 0);
+      const inProgress = state.orders.filter(o => o.orderStatus === 'Antre' || o.orderStatus === 'Proses').length;
+      const readyPickup = state.orders.filter(o => o.orderStatus === 'Selesai').length;
+
+      document.getElementById('dashboard-kpi').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Omzet Lunas Hari Ini</p>
+          <p class="text-lg md:text-xl font-extrabold text-brand-700 mt-1">${rp(todayRevenue)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${todayOrders.length} order masuk</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Pengeluaran Hari Ini</p>
+          <p class="text-lg md:text-xl font-extrabold text-rose-600 mt-1">${rp(todayExpense)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Laba: ${rp(todayRevenue - todayExpense)}</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Antre / Proses</p>
+          <p class="text-lg md:text-xl font-extrabold text-amber-600 mt-1">${inProgress}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Sedang dikerjakan</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Siap Diambil</p>
+          <p class="text-lg md:text-xl font-extrabold text-emerald-600 mt-1">${readyPickup}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Menunggu pelanggan</p>
+        </div>
+      `;
+
+      const recent = [...state.orders].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+      const container = document.getElementById('dashboard-recent-orders');
+      if (recent.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">Belum ada transaksi. Klik <strong>+ Order</strong> untuk mulai mencatat cucian.</div>`;
+        return;
+      }
+      container.innerHTML = recent.map(o => `
+        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-slate-900 truncate">${o.customerName}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusBadge(o.orderStatus)}">${o.orderStatus}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">${o.invoiceNo} • ${o.orderDate}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-bold text-sm text-slate-900">${rp(o.totalPrice)}</p>
+            <p class="text-[11px] font-semibold ${o.paymentStatus === 'Lunas' ? 'text-emerald-600' : 'text-rose-500'}">${o.paymentStatus}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderOrders() {
+      const filters = ['ALL', 'Antre', 'Proses', 'Selesai', 'Diambil'];
+      document.getElementById('order-status-filters').innerHTML = filters.map(f => `
+        <button onclick="state.orderFilter='${f}';renderOrders()" class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${state.orderFilter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+          ${f === 'ALL' ? 'Semua' : f}
+        </button>
+      `).join('');
+
+      const q = document.getElementById('order-search').value.toLowerCase().trim();
+      const sort = document.getElementById('order-sort').value;
+      let list = state.orders.filter(o => {
+        const matchStatus = state.orderFilter === 'ALL' || o.orderStatus === state.orderFilter;
+        const matchQ = !q || o.customerName.toLowerCase().includes(q) || (o.invoiceNo || '').toLowerCase().includes(q) || (o.customerPhone || '').includes(q);
+        return matchStatus && matchQ;
+      });
+
+      if (sort === 'newest') list.sort((a, b) => b.createdAt - a.createdAt);
+      if (sort === 'oldest') list.sort((a, b) => a.createdAt - b.createdAt);
+      if (sort === 'highest') list.sort((a, b) => b.totalPrice - a.totalPrice);
+      if (sort === 'unpaid') list.sort((a, b) => (a.paymentStatus === 'Belum Lunas' ? -1 : 1));
+
+      const container = document.getElementById('orders-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Tidak ada transaksi ditemukan.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(o => `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-slate-900">${o.customerName}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusBadge(o.orderStatus)}">${o.orderStatus}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${o.paymentStatus === 'Lunas' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">${o.paymentStatus}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${o.invoiceNo} • ${o.orderDate} ${o.customerPhone ? '• ' + o.customerPhone : ''}</p>
+            </div>
+            <p class="font-extrabold text-brand-700 text-base shrink-0">${rp(o.totalPrice)}</p>
+          </div>
+          <div class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5 space-y-1">
+            ${(o.items || []).map(i => `<div class="flex justify-between"><span>${i.name} (${i.qty} ${i.unit})</span><span>${rp(i.subtotal)}</span></div>`).join('')}
+            ${o.discount > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon</span><span>-${rp(o.discount)}</span></div>` : ''}
+            ${o.deliveryFee > 0 ? `<div class="flex justify-between text-sky-700"><span>Antar-Jemput</span><span>+${rp(o.deliveryFee)}</span></div>` : ''}
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <select onchange="quickUpdateStatus('${o.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white">
+              ${['Antre', 'Proses', 'Selesai', 'Diambil'].map(st => `<option value="${st}" ${o.orderStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+            ${o.paymentStatus !== 'Lunas' ? `<button onclick="quickMarkPaid('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">Tandai Lunas</button>` : ''}
+            <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Nota / WA</button>
+            <button onclick="openOrderModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 text-brand-700 text-xs font-semibold">Edit</button>
+            <button onclick="removeOrder('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold ml-auto">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openOrderModal(editId = null) {
+      const custSel = document.getElementById('ord-customer-select');
+      custSel.innerHTML = `<option value="">-- Pelanggan Baru / Ketik Manual --</option>` + state.customers.map(c => `<option value="${c.id}">${c.name} (${c.phone || '-'})</option>`).join('');
+      const itemsContainer = document.getElementById('ord-items-container');
+      itemsContainer.innerHTML = '';
+
+      if (editId) {
+        const o = state.orders.find(x => x.id === editId);
+        if (!o) return;
+        document.getElementById('modal-order-title').textContent = `Edit Order ${o.invoiceNo}`;
+        document.getElementById('ord-id').value = o.id;
+        document.getElementById('ord-customer-name').value = o.customerName;
+        document.getElementById('ord-customer-phone').value = o.customerPhone || '';
+        document.getElementById('ord-discount').value = o.discount || 0;
+        document.getElementById('ord-delivery').value = o.deliveryFee || 0;
+        document.getElementById('ord-status').value = o.orderStatus;
+        document.getElementById('ord-payment').value = o.paymentStatus;
+        document.getElementById('ord-due-date').value = o.dueDate || todayStr();
+        document.getElementById('ord-notes').value = o.notes || '';
+        (o.items || []).forEach(it => addOrderItemRow(it.serviceId, it.qty));
+      } else {
+        document.getElementById('modal-order-title').textContent = 'Buat Order Baru';
+        document.getElementById('ord-id').value = '';
+        document.getElementById('ord-customer-name').value = '';
+        document.getElementById('ord-customer-phone').value = '';
+        document.getElementById('ord-discount').value = 0;
+        document.getElementById('ord-delivery').value = 0;
+        document.getElementById('ord-status').value = 'Antre';
+        document.getElementById('ord-payment').value = 'Belum Lunas';
+        document.getElementById('ord-due-date').value = todayStr();
+        document.getElementById('ord-notes').value = '';
+        addOrderItemRow();
+      }
+      recalcOrderTotal();
+      openModal('modal-order');
+    }
+
+    function fillCustomerFromSelect() {
+      const id = document.getElementById('ord-customer-select').value;
+      const c = state.customers.find(x => x.id === id);
+      if (c) {
+        document.getElementById('ord-customer-name').value = c.name;
+        document.getElementById('ord-customer-phone').value = c.phone || '';
+        if (c.address) document.getElementById('ord-notes').value = c.address;
+      }
+    }
+
+    function addOrderItemRow(selectedId = '', qty = 1) {
+      const row = document.createElement('div');
+      row.className = 'flex gap-2 items-center ord-item-row';
+      row.innerHTML = `
+        <select onchange="recalcOrderTotal()" class="ord-item-srv flex-1 px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+          ${state.services.map(s => `<option value="${s.id}" data-price="${s.price}" data-unit="${s.unit}" data-name="${s.name}" ${s.id === selectedId ? 'selected' : ''}>${s.name} — ${rp(s.price)}/${s.unit}</option>`).join('')}
+        </select>
+        <input type="number" step="0.1" min="0.1" value="${qty}" oninput="recalcOrderTotal()" class="ord-item-qty w-20 px-2.5 py-2 rounded-xl border border-slate-200 text-xs text-center">
+        <button type="button" onclick="this.parentElement.remove();recalcOrderTotal()" class="px-2 py-2 rounded-xl text-rose-500 hover:bg-rose-50 text-xs font-bold">✕</button>
+      `;
+      document.getElementById('ord-items-container').appendChild(row);
+      recalcOrderTotal();
+    }
+
+    function recalcOrderTotal() {
+      let subtotal = 0;
+      document.querySelectorAll('.ord-item-row').forEach(r => {
+        const sel = r.querySelector('.ord-item-srv');
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt) return;
+        const price = Number(opt.dataset.price || 0);
+        const qty = Number(r.querySelector('.ord-item-qty').value || 0);
+        subtotal += price * qty;
+      });
+      const disc = Number(document.getElementById('ord-discount').value || 0);
+      const deliv = Number(document.getElementById('ord-delivery').value || 0);
+      const total = Math.max(0, subtotal - disc + deliv);
+      document.getElementById('ord-total-display').textContent = rp(total);
+      return { subtotal, disc, deliv, total };
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      const rows = document.querySelectorAll('.ord-item-row');
+      if (rows.length === 0) return showToast('Tambahkan minimal 1 layanan.', 'error');
+
+      const items = [];
+      let subtotal = 0;
+      rows.forEach(r => {
+        const opt = r.querySelector('.ord-item-srv').selectedOptions[0];
+        const qty = Number(r.querySelector('.ord-item-qty').value || 0);
+        const price = Number(opt.dataset.price || 0);
+        const sub = Math.round(price * qty);
+        subtotal += sub;
+        items.push({ serviceId: opt.value, name: opt.dataset.name, unit: opt.dataset.unit, price, qty, subtotal: sub });
+      });
+
+      const discount = Number(document.getElementById('ord-discount').value || 0);
+      const deliveryFee = Number(document.getElementById('ord-delivery').value || 0);
+      const totalPrice = Math.max(0, subtotal - discount + deliveryFee);
+      const editId = document.getElementById('ord-id').value;
+      const existing = editId ? state.orders.find(x => x.id === editId) : null;
+
+      const orderObj = {
+        id: editId || uid('ORD'),
+        invoiceNo: existing ? existing.invoiceNo : `LF-${todayStr().replace(/-/g, '').slice(2)}-${String(state.orders.length + 1).padStart(3, '0')}`,
+        customerName: document.getElementById('ord-customer-name').value.trim(),
+        customerPhone: document.getElementById('ord-customer-phone').value.trim(),
+        items, subtotal, discount, deliveryFee, totalPrice,
+        orderStatus: document.getElementById('ord-status').value,
+        paymentStatus: document.getElementById('ord-payment').value,
+        orderDate: existing ? existing.orderDate : todayStr(),
+        dueDate: document.getElementById('ord-due-date').value,
+        notes: document.getElementById('ord-notes').value.trim(),
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+
+      try {
+        await updateData('orders', orderObj);
+        if (window.pushCloudDoc) window.pushCloudDoc('orders', orderObj);
+        await refreshState();
+        closeModal('modal-order');
+        showToast(editId ? 'Order diperbarui.' : 'Order baru tersimpan!');
+        renderOrders();
+        renderDashboard();
+      } catch (err) {
+        showToast('Gagal menyimpan order: ' + err.message, 'error');
+      }
+    }
+
+    async function quickUpdateStatus(id, status) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      o.orderStatus = status;
+      await updateData('orders', o);
+      if (window.pushCloudDoc) window.pushCloudDoc('orders', o);
+      await refreshState();
+      showToast(`Status diubah ke ${status}`);
+      renderOrders();
+      renderDashboard();
+    }
+
+    async function quickMarkPaid(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      o.paymentStatus = 'Lunas';
+      await updateData('orders', o);
+      if (window.pushCloudDoc) window.pushCloudDoc('orders', o);
+      await refreshState();
+      showToast('Order ditandai Lunas!');
+      renderOrders();
+      renderDashboard();
+    }
+
+    function removeOrder(id) {
+      confirmDelete('Hapus transaksi order ini?', async () => {
+        await deleteData('orders', id);
+        if (window.deleteCloudDoc) window.deleteCloudDoc('orders', id);
+        await refreshState();
+        showToast('Order berhasil dihapus.');
+        renderOrders();
+        renderDashboard();
+      });
+    }
+
+    function openReceipt(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      state.activeReceiptOrder = o;
+
+      const itemsHtml = (o.items || [])
+        .map(
+          (i) => `
+          <div class="flex justify-between gap-2">
+            <span>${i.name} (${i.qty} ${i.unit})</span>
+            <span>${rp(i.subtotal)}</span>
+          </div>`
+        )
+        .join('');
+
+      document.getElementById('receipt-print-area').innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-300 pb-2 mb-2">
+          <p class="font-bold text-sm">${state.settings.shop_name || 'Laundry Fresh'}</p>
+          ${state.settings.shop_address ? `<p>${state.settings.shop_address}</p>` : ''}
+          ${state.settings.shop_phone ? `<p>WA: ${state.settings.shop_phone}</p>` : ''}
+        </div>
+        <div class="border-b border-dashed border-slate-300 pb-2 mb-2 space-y-0.5">
+          <div class="flex justify-between"><span>No. Nota</span><span>${o.invoiceNo}</span></div>
+          <div class="flex justify-between"><span>Tanggal</span><span>${o.orderDate}</span></div>
+          <div class="flex justify-between"><span>Pelanggan</span><span>${o.customerName}</span></div>
+          <div class="flex justify-between"><span>Status</span><span>${o.orderStatus} (${o.paymentStatus})</span></div>
+        </div>
+        <div class="border-b border-dashed border-slate-300 pb-2 mb-2 space-y-1">
+          ${itemsHtml}
+          ${o.discount > 0 ? `<div class="flex justify-between"><span>Diskon</span><span>-${rp(o.discount)}</span></div>` : ''}
+          ${o.deliveryFee > 0 ? `<div class="flex justify-between"><span>Antar-Jemput</span><span>+${rp(o.deliveryFee)}</span></div>` : ''}
+        </div>
+        <div class="flex justify-between font-bold text-sm border-b border-dashed border-slate-300 pb-2 mb-2">
+          <span>TOTAL</span>
+          <span>${rp(o.totalPrice)}</span>
+        </div>
+        ${o.notes ? `<p class="border-b border-dashed border-slate-300 pb-2 mb-2">Catatan: ${o.notes}</p>` : ''}
+        <p class="text-center pt-1">${state.settings.receipt_footer || 'Terima kasih telah mencuci di Laundry Fresh!'}</p>
+      `;
+
+      openModal('modal-receipt');
+    }
+
+    function printReceipt() {
+      const receiptEl = document.getElementById('receipt-print-area');
+      if (!receiptEl) return;
+
+      // Coba buka jendela cetak khusus (paling rapi untuk printer thermal / PDF)
+      const printWin = window.open('', '_blank', 'width=360,height=600');
+      if (printWin) {
+        printWin.document.write(`
+          <!DOCTYPE html>
+          <html lang="id">
+          <head>
+            <meta charset="UTF-8">
+            <title>Nota ${state.activeReceiptOrder ? state.activeReceiptOrder.invoiceNo : ''}</title>
+            <style>
+              @page { margin: 4mm; }
+              body { font-family: 'Courier New', monospace; font-size: 12px; color: #000; margin: 0; padding: 8px; max-width: 280px; }
+              .text-center { text-align: center; }
+              .font-bold { font-weight: bold; }
+              .flex { display: flex; justify-content: space-between; gap: 8px; }
+              .border-b { border-bottom: 1px dashed #333; padding-bottom: 6px; margin-bottom: 6px; }
+              p { margin: 2px 0; }
+            </style>
+          </head>
+          <body>
+            ${receiptEl.innerHTML}
+            <script>
+              window.onload = function() {
+                window.focus();
+                window.print();
+                setTimeout(function() { window.close(); }, 300);
+              };
+            <\/script>
+          </body>
+          </html>
+        `);
+        printWin.document.close();
+      } else {
+        // Fallback jika popup diblokir browser
+        window.print();
+      }
+    }
+
+    function sendReceiptWhatsApp() {
+      const o = state.activeReceiptOrder;
+      if (!o) return;
+      let phone = (o.customerPhone || '').replace(/\D/g, '');
+      if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+      const lines = [
+        `*${state.settings.shop_name || 'Laundry Fresh'}*`,
+        `Nota: ${o.invoiceNo}`,
+        `Nama: ${o.customerName}`,
+        `Status: ${o.orderStatus} (${o.paymentStatus})`,
+        `----------------`,
+        ...o.items.map(i => `${i.name} (${i.qty} ${i.unit}) = ${rp(i.subtotal)}`),
+        o.discount > 0 ? `Diskon: -${rp(o.discount)}` : '',
+        o.deliveryFee > 0 ? `Antar-Jemput: ${rp(o.deliveryFee)}` : '',
+        `*Total: ${rp(o.totalPrice)}*`,
+        ``,
+        state.settings.receipt_footer || 'Terima kasih!'
+      ].filter(Boolean).join('\n');
+      const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(lines)}` : `https://wa.me/?text=${encodeURIComponent(lines)}`;
+      window.open(url, '_blank');
+    }
+
+    /* ================= PENGELUARAN ================= */
+    function renderExpenses() {
+      const q = document.getElementById('expense-search').value.toLowerCase().trim();
+      const cat = document.getElementById('expense-cat-filter').value;
+      const list = state.expenses.filter(e => {
+        const matchQ = !q || e.description.toLowerCase().includes(q);
+        const matchCat = cat === 'ALL' || e.category === cat;
+        return matchQ && matchCat;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      const container = document.getElementById('expenses-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">Belum ada catatan pengeluaran.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(e => `
+        <div class="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm text-slate-900">${e.description}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${e.date} • <span class="font-medium text-rose-600">${e.category}</span></p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-extrabold text-sm text-rose-600">${rp(e.amount)}</span>
+            <button onclick="removeExpense('${e.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-semibold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openExpenseModal() {
+      document.getElementById('exp-id').value = '';
+      document.getElementById('exp-date').value = todayStr();
+      document.getElementById('exp-amount').value = '';
+      document.getElementById('exp-desc').value = '';
+      openModal('modal-expense');
+    }
+
+    async function submitExpense(e) {
+      e.preventDefault();
+      const obj = {
+        id: document.getElementById('exp-id').value || uid('EXP'),
+        date: document.getElementById('exp-date').value,
+        category: document.getElementById('exp-category').value,
+        amount: Number(document.getElementById('exp-amount').value),
+        description: document.getElementById('exp-desc').value.trim(),
+        createdAt: Date.now()
+      };
+      await updateData('expenses', obj);
+      if (window.pushCloudDoc) window.pushCloudDoc('expenses', obj);
+      await refreshState();
+      closeModal('modal-expense');
+      showToast('Pengeluaran tercatat.');
+      renderExpenses();
+    }
+
+    function removeExpense(id) {
+      confirmDelete('Hapus catatan pengeluaran ini?', async () => {
+        await deleteData('expenses', id);
+        if (window.deleteCloudDoc) window.deleteCloudDoc('expenses', id);
+        await refreshState();
+        showToast('Pengeluaran dihapus.');
+        renderExpenses();
+      });
+    }
+
+    /* ================= MASTER LAYANAN & PELANGGAN ================= */
+    function switchMasterTab(tab) {
+      state.masterTab = tab;
+      document.getElementById('master-services-panel').classList.toggle('hidden', tab !== 'services');
+      document.getElementById('master-customers-panel').classList.toggle('hidden', tab !== 'customers');
+      document.getElementById('tab-services').className = tab === 'services' ? 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm' : 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600';
+      document.getElementById('tab-customers').className = tab === 'customers' ? 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm' : 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600';
+    }
+
+    function renderServices() {
+      const q = document.getElementById('service-search').value.toLowerCase().trim();
+      const list = state.services.filter(s => !q || s.name.toLowerCase().includes(q));
+      document.getElementById('services-list').innerHTML = list.map(s => `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-3">
+          <div>
+            <h4 class="font-bold text-slate-900">${s.name}</h4>
+            <p class="text-lg font-extrabold text-brand-600 mt-1">${rp(s.price)} <span class="text-xs font-medium text-slate-400">/ ${s.unit}</span></p>
+            <p class="text-xs text-slate-500 mt-1">Estimasi ${s.durationHours || 48} jam</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openServiceModal('${s.id}')" class="flex-1 py-1.5 rounded-lg bg-brand-50 text-brand-700 text-xs font-semibold">Edit</button>
+            <button onclick="removeService('${s.id}')" class="py-1.5 px-3 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openServiceModal(id = null) {
+      if (id) {
+        const s = state.services.find(x => x.id === id);
+        document.getElementById('modal-service-title').textContent = 'Edit Layanan';
+        document.getElementById('srv-id').value = s.id;
+        document.getElementById('srv-name').value = s.name;
+        document.getElementById('srv-price').value = s.price;
+        document.getElementById('srv-unit').value = s.unit;
+        document.getElementById('srv-duration').value = s.durationHours || 48;
+      } else {
+        document.getElementById('modal-service-title').textContent = 'Tambah Layanan';
+        document.getElementById('srv-id').value = '';
+        document.getElementById('srv-name').value = '';
+        document.getElementById('srv-price').value = '';
+        document.getElementById('srv-unit').value = 'kg';
+        document.getElementById('srv-duration').value = 48;
+      }
+      openModal('modal-service');
+    }
+
+    async function submitService(e) {
+      e.preventDefault();
+      const srvObj = {
+        id: document.getElementById('srv-id').value || uid('SRV'),
+        name: document.getElementById('srv-name').value.trim(),
+        price: Number(document.getElementById('srv-price').value),
+        unit: document.getElementById('srv-unit').value,
+        durationHours: Number(document.getElementById('srv-duration').value || 48)
+      };
+      await updateData('services', srvObj);
+      if (window.pushCloudDoc) window.pushCloudDoc('services', srvObj);
+      await refreshState();
+      closeModal('modal-service');
+      showToast('Layanan tersimpan.');
+      renderServices();
+    }
+
+    function removeService(id) {
+      confirmDelete('Hapus layanan ini?', async () => {
+        await deleteData('services', id);
+        if (window.deleteCloudDoc) window.deleteCloudDoc('services', id);
+        await refreshState();
+        renderServices();
+      });
+    }
+
+    function renderCustomers() {
+      const q = document.getElementById('customer-search').value.toLowerCase().trim();
+      const list = state.customers.filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q));
+      const el = document.getElementById('customers-list');
+      if (list.length === 0) {
+        el.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">Belum ada pelanggan tetap tersimpan.</div>`;
+        return;
+      }
+      el.innerHTML = list.map(c => `
+        <div class="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm text-slate-900">${c.name}</p>
+            <p class="text-xs text-slate-500">${c.phone || '-'} ${c.address ? '• ' + c.address : ''}</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openCustomerModal('${c.id}')" class="text-xs font-semibold text-brand-600">Edit</button>
+            <button onclick="removeCustomer('${c.id}')" class="text-xs font-semibold text-rose-500">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCustomerModal(id = null) {
+      if (id) {
+        const c = state.customers.find(x => x.id === id);
+        document.getElementById('modal-customer-title').textContent = 'Edit Pelanggan';
+        document.getElementById('cust-id').value = c.id;
+        document.getElementById('cust-name').value = c.name;
+        document.getElementById('cust-phone').value = c.phone || '';
+        document.getElementById('cust-address').value = c.address || '';
+      } else {
+        document.getElementById('modal-customer-title').textContent = 'Tambah Pelanggan';
+        document.getElementById('cust-id').value = '';
+        document.getElementById('cust-name').value = '';
+        document.getElementById('cust-phone').value = '';
+        document.getElementById('cust-address').value = '';
+      }
+      openModal('modal-customer');
+    }
+
+    async function submitCustomer(e) {
+      e.preventDefault();
+      const custObj = {
+        id: document.getElementById('cust-id').value || uid('CUST'),
+        name: document.getElementById('cust-name').value.trim(),
+        phone: document.getElementById('cust-phone').value.trim(),
+        address: document.getElementById('cust-address').value.trim()
+      };
+      await updateData('customers', custObj);
+      if (window.pushCloudDoc) window.pushCloudDoc('customers', custObj);
+      await refreshState();
+      closeModal('modal-customer');
+      showToast('Pelanggan tersimpan.');
+      renderCustomers();
+    }
+
+    function removeCustomer(id) {
+      confirmDelete('Hapus data pelanggan ini?', async () => {
+        await deleteData('customers', id);
+        if (window.deleteCloudDoc) window.deleteCloudDoc('customers', id);
+        await refreshState();
+        renderCustomers();
+      });
+    }
+
+    /* ================= LAPORAN ================= */
+    function setReportRange(type) {
+      const s = document.getElementById('report-start');
+      const e = document.getElementById('report-end');
+      const today = todayStr();
+      if (type === 'today') { s.value = today; e.value = today; }
+      if (type === 'month') { s.value = today.slice(0, 7) + '-01'; e.value = today; }
+      if (type === 'all') { s.value = ''; e.value = ''; }
+      renderReports();
+    }
+
+    function getFilteredReportData() {
+      const start = document.getElementById('report-start').value;
+      const end = document.getElementById('report-end').value;
+      const orders = state.orders.filter(o => (!start || o.orderDate >= start) && (!end || o.orderDate <= end));
+      const expenses = state.expenses.filter(e => (!start || e.date >= start) && (!end || e.date <= end));
+      return { orders, expenses };
+    }
+
+    function renderReports() {
+      const { orders, expenses } = getFilteredReportData();
+      const paidOrders = orders.filter(o => o.paymentStatus === 'Lunas');
+      const grossRevenue = paidOrders.reduce((a, b) => a + b.totalPrice, 0);
+      const totalDiscount = orders.reduce((a, b) => a + (b.discount || 0), 0);
+      const totalDelivery = paidOrders.reduce((a, b) => a + (b.deliveryFee || 0), 0);
+      const totalExpense = expenses.reduce((a, b) => a + b.amount, 0);
+      const netProfit = grossRevenue - totalExpense;
+      const unpaidTotal = orders.filter(o => o.paymentStatus !== 'Lunas').reduce((a, b) => a + b.totalPrice, 0);
+
+      document.getElementById('report-kpi').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500">Omzet Lunas</p><p class="text-lg font-extrabold text-brand-700 mt-1">${rp(grossRevenue)}</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500">Total Pengeluaran</p><p class="text-lg font-extrabold text-rose-600 mt-1">${rp(totalExpense)}</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500">Laba Bersih</p><p class="text-lg font-extrabold ${netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${rp(netProfit)}</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs text-slate-500">Piutang (Belum Lunas)</p><p class="text-lg font-extrabold text-amber-600 mt-1">${rp(unpaidTotal)}</p></div>
+      `;
+
+      document.getElementById('report-breakdown').innerHTML = `
+        <div class="flex justify-between"><span>Jumlah Order</span><span class="font-bold">${orders.length} order</span></div>
+        <div class="flex justify-between"><span>Total Biaya Antar-Jemput (Lunas)</span><span class="font-bold text-sky-700">${rp(totalDelivery)}</span></div>
+        <div class="flex justify-between"><span>Total Diskon Diberikan</span><span class="font-bold text-rose-600">-${rp(totalDiscount)}</span></div>
+        <div class="flex justify-between border-t border-slate-100 pt-2"><span>Total Pengeluaran (${expenses.length} item)</span><span class="font-bold text-rose-600">${rp(totalExpense)}</span></div>
+      `;
+
+      document.getElementById('report-status-summary').innerHTML = ['Antre', 'Proses', 'Selesai', 'Diambil'].map(st => `
+        <div class="flex justify-between"><span>${st}</span><span class="font-bold">${orders.filter(o => o.orderStatus === st).length} order</span></div>
+      `).join('');
+    }
+
+    function exportReportCSV() {
+      const { orders } = getFilteredReportData();
+      const rows = [['Invoice', 'Tanggal', 'Pelanggan', 'Subtotal', 'Diskon', 'Antar-Jemput', 'Total', 'Pembayaran', 'Status']];
+      orders.forEach(o => rows.push([o.invoiceNo, o.orderDate, `"${o.customerName}"`, o.subtotal, o.discount || 0, o.deliveryFee || 0, o.totalPrice, o.paymentStatus, o.orderStatus]));
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `laporan-laundry-fresh-${todayStr()}.csv`;
+      a.click();
+    }
+
+    /* ================= PENGATURAN & BACKUP ================= */
+    function renderSettings() {
+      document.getElementById('set-shop-name').value = state.settings.shop_name || '';
+      document.getElementById('set-shop-phone').value = state.settings.shop_phone || '';
+      document.getElementById('set-shop-address').value = state.settings.shop_address || '';
+      document.getElementById('set-receipt-footer').value = state.settings.receipt_footer || '';
+      document.getElementById('sync-store-code').value = state.settings.sync_store_code || '';
+      document.getElementById('sync-role').value = state.settings.sync_role || 'kasir';
+      document.getElementById('db-stats').innerHTML = `
+        <div><p class="text-lg font-extrabold text-slate-900">${state.orders.length}</p><p class="text-[11px] text-slate-500">Order</p></div>
+        <div><p class="text-lg font-extrabold text-slate-900">${state.expenses.length}</p><p class="text-[11px] text-slate-500">Pengeluaran</p></div>
+      `;
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      await updateData('settings', { key: 'shop_name', value: document.getElementById('set-shop-name').value.trim() });
+      await updateData('settings', { key: 'shop_phone', value: document.getElementById('set-shop-phone').value.trim() });
+      await updateData('settings', { key: 'shop_address', value: document.getElementById('set-shop-address').value.trim() });
+      await updateData('settings', { key: 'receipt_footer', value: document.getElementById('set-receipt-footer').value.trim() });
+      await refreshState();
+      showToast('Identitas usaha disimpan!');
+    }
+
+    async function handleExportDB() {
+      const payload = await exportDatabase();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-laundry-fresh-${todayStr()}.json`;
+      a.click();
+      showToast('Backup JSON berhasil diunduh.');
+    }
+
+    async function handleImportDB(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        await importDatabase(payload);
+        await refreshState();
+        renderSettings();
+        showToast('Database berhasil di-restore!');
+      } catch (err) {
+        showToast('Gagal restore: ' + err.message, 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    /* ================= PWA INSTALL & SERVICE WORKER ================= */
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-banner').classList.remove('hidden');
+      document.getElementById('btn-install-desktop').classList.remove('hidden');
+    });
+
+    async function triggerInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('install-banner').classList.add('hidden');
+        document.getElementById('btn-install-desktop').classList.add('hidden');
+      }
+      deferredPrompt = null;
+    }
+
+    document.getElementById('btn-install-banner').addEventListener('click', triggerInstall);
+    document.getElementById('btn-install-desktop').addEventListener('click', triggerInstall);
+    window.addEventListener('appinstalled', () => showToast('Laundry Fresh berhasil diinstal!'));
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      });
+    }
+
+    /* ================= SISTEM AKTIVASI PERANGKAT (OFFLINE) ================= */
+    // Ganti kunci rahasia ini sesuai keinginan Anda (jangan dibagikan ke pengguna)
+    const ACTIVATION_SECRET = 'LAUNDRY-FRESH-2026-KEY';
+
+    function generateDeviceId() {
+      const part = () => Math.random().toString(36).substring(2, 6).toUpperCase();
+      return `LF-${part()}-${part()}`;
+    }
+
+    async function computeActivationSignature(deviceId, expiryStr) {
+      const raw = `${deviceId}|${expiryStr}|${ACTIVATION_SECRET}`;
+      const data = new TextEncoder().encode(raw);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hex = Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+      return `${hex.slice(0, 4)}-${hex.slice(4, 8)}`;
+    }
+
+    async function verifyActivationCode(deviceId, fullCode) {
+      const parts = (fullCode || '').trim().toUpperCase().split('-');
+      // Format wajib: EXPIRY-XXXX-XXXX (contoh: 20270126-A1B2-C3D4 atau 99991231-A1B2-C3D4 untuk selamanya)
+      if (parts.length !== 3) return { valid: false, reason: 'Format kode tidak valid. Gunakan format YYYYMMDD-XXXX-XXXX.' };
+      const [expiryStr, sig1, sig2] = parts;
+      if (!/^\d{8}$/.test(expiryStr)) return { valid: false, reason: 'Format tanggal kadaluarsa tidak valid.' };
+
+      const expectedSig = await computeActivationSignature(deviceId, expiryStr);
+      if (`${sig1}-${sig2}` !== expectedSig) {
+        return { valid: false, reason: 'Kode aktivasi tidak valid untuk perangkat ini.' };
+      }
+
+      const todayCompact = todayStr().replace(/-/g, '');
+      if (expiryStr !== '99991231' && todayCompact > expiryStr) {
+        const expFmt = `${expiryStr.slice(6,8)}-${expiryStr.slice(4,6)}-${expiryStr.slice(0,4)}`;
+        return { valid: false, reason: `Masa aktif telah berakhir pada ${expFmt}. Hubungi admin untuk perpanjang.` };
+      }
+
+      return { valid: true, expiryStr };
+    }
+
+    async function ensureDeviceActivated() {
+      let devRec = await getData('settings', 'device_id');
+      if (!devRec) {
+        devRec = { key: 'device_id', value: generateDeviceId() };
+        await updateData('settings', devRec);
+      }
+      const deviceId = devRec.value;
+      const actRec = await getData('settings', 'activation_code');
+
+      if (actRec && actRec.value) {
+        const check = await verifyActivationCode(deviceId, actRec.value);
+        if (check.valid) {
+          document.getElementById('modal-activation').classList.add('hidden');
+          return true;
+        }
+        const errEl = document.getElementById('act-error');
+        errEl.textContent = check.reason;
+        errEl.classList.remove('hidden');
+      }
+
+      document.getElementById('act-device-id').textContent = deviceId;
+      document.getElementById('modal-activation').classList.remove('hidden');
+      return false;
+    }
+
+    function copyDeviceId() {
+      const id = document.getElementById('act-device-id').textContent;
+      navigator.clipboard?.writeText(id).then(() => showToast('ID Perangkat disalin!')).catch(() => {});
+    }
+
+    async function submitActivation(e) {
+      e.preventDefault();
+      const input = document.getElementById('act-code-input').value.trim().toUpperCase();
+      const errEl = document.getElementById('act-error');
+      const deviceId = document.getElementById('act-device-id').textContent;
+      const check = await verifyActivationCode(deviceId, input);
+
+      if (check.valid) {
+        await updateData('settings', { key: 'activation_code', value: input });
+        errEl.classList.add('hidden');
+        document.getElementById('modal-activation').classList.add('hidden');
+        const info = check.expiryStr === '99991231'
+          ? 'Selamanya (Lifetime)'
+          : `s/d ${check.expiryStr.slice(6,8)}-${check.expiryStr.slice(4,6)}-${check.expiryStr.slice(0,4)}`;
+        showToast(`Perangkat aktif (${info})!`);
+        await refreshState();
+        setReportRange('month');
+        navigate('dashboard');
+      } else {
+        errEl.textContent = check.reason;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    /* ================= BOOTSTRAP ================= */
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initDB();
+        const isActive = await ensureDeviceActivated();
+        if (!isActive) return;
+        await refreshState();
+        setReportRange('month');
+        navigate('dashboard');
+        if (state.settings.sync_store_code && window.startCloudSync) {
+          window.startCloudSync(state.settings.sync_store_code, state.settings.sync_role || 'kasir');
+        }
+      } catch (err) {
+        showToast('Gagal membuka database IndexedDB: ' + err.message, 'error');
+      }
+    });
+  </script>
+
+  <!-- ================= CLOUD SYNC ENGINE (FIREBASE FIRESTORE) ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'laundry-fresh-app';
+    let fbDb = null;
+    let fbAuth = null;
+    let currentUser = null;
+    let activeStoreCode = '';
+    let unsubscribers = [];
+
+    function updateSyncBadge(status, text) {
+      const badge = document.getElementById('sync-status-badge');
+      if (!badge) return;
+      const styles = {
+        online: 'bg-emerald-50 text-emerald-700',
+        connecting: 'bg-amber-50 text-amber-700',
+        offline: 'bg-slate-100 text-slate-600',
+        error: 'bg-rose-50 text-rose-600'
+      };
+      const dot = {
+        online: 'bg-emerald-500 animate-pulse',
+        connecting: 'bg-amber-500 animate-pulse',
+        offline: 'bg-slate-400',
+        error: 'bg-rose-500'
+      };
+      badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold self-start sm:self-auto ${styles[status] || styles.offline}`;
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dot[status] || dot.offline}"></span> ${text}`;
+    }
+
+    async function ensureFirebase() {
+      if (fbDb && currentUser) return true;
+      if (typeof __firebase_config === 'undefined') {
+        updateSyncBadge('error', 'Konfigurasi Cloud belum tersedia');
+        return false;
+      }
+      const config = JSON.parse(__firebase_config);
+      const app = initializeApp(config);
+      fbAuth = getAuth(app);
+      fbDb = getFirestore(app);
+
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(fbAuth, __initial_auth_token);
+      } else {
+        await signInAnonymously(fbAuth);
+      }
+      currentUser = fbAuth.currentUser;
+      return true;
+    }
+
+    function stopListeners() {
+      unsubscribers.forEach(u => { try { u(); } catch (_) {} });
+      unsubscribers = [];
+    }
+
+    window.startCloudSync = async function(storeCodeInput, role) {
+      const codes = (storeCodeInput || '')
+        .split(',')
+        .map(s => s.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+        .filter(Boolean);
+      if (codes.length === 0) return;
+
+      updateSyncBadge('connecting', 'Menghubungkan...');
+      try {
+        const ok = await ensureFirebase();
+        if (!ok) return;
+        stopListeners();
+        activeStoreCode = codes[0];
+
+        const stores = ['orders', 'expenses', 'services', 'customers'];
+        codes.forEach((branchCode) => {
+          stores.forEach((storeName) => {
+            const colRef = collection(fbDb, 'artifacts', appId, 'public', 'data', `sync_${branchCode}_${storeName}`);
+            const unsub = onSnapshot(colRef, async (snapshot) => {
+              let changed = false;
+              for (const change of snapshot.docChanges()) {
+                const docId = change.doc.id;
+                const localId = codes.length > 1 ? `${branchCode}__${docId}` : docId;
+                if (change.type === 'added' || change.type === 'modified') {
+                  await updateData(storeName, { ...change.doc.data(), id: localId, branchCode });
+                  changed = true;
+                } else if (change.type === 'removed') {
+                  await deleteData(storeName, localId);
+                  changed = true;
+                }
+              }
+              if (changed) {
+                await refreshState();
+                if (state.route === 'dashboard') renderDashboard();
+                if (state.route === 'orders') renderOrders();
+                if (state.route === 'expenses') renderExpenses();
+                if (state.route === 'master') { renderServices(); renderCustomers(); }
+                if (state.route === 'reports') renderReports();
+              }
+              const label = codes.length > 1 ? `${codes.length} Cabang • Owner` : `${codes[0]} • ${role === 'owner' ? 'Owner' : 'Kasir'}`;
+              updateSyncBadge('online', `Terhubung (${label})`);
+            }, (err) => {
+              console.error('Sync error:', err);
+              updateSyncBadge('error', 'Gagal Sinkronisasi');
+            });
+            unsubscribers.push(unsub);
+          });
+        });
+      } catch (err) {
+        console.error(err);
+        updateSyncBadge('error', 'Koneksi Gagal');
+      }
+    };
+
+    window.pushCloudDoc = async function(storeName, data) {
+      if (!activeStoreCode || !fbDb || !currentUser || !data?.id) return;
+      try {
+        const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${storeName}`, data.id);
+        await setDoc(ref, data);
+      } catch (err) {
+        console.error('Push sync failed:', err);
+      }
+    };
+
+    window.deleteCloudDoc = async function(storeName, id) {
+      if (!activeStoreCode || !fbDb || !currentUser || !id) return;
+      try {
+        const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', `sync_${activeStoreCode}_${storeName}`, id);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error('Delete sync failed:', err);
+      }
+    };
+
+    window.saveAndConnectSync = async function() {
+      const code = document.getElementById('sync-store-code').value.trim().toUpperCase();
+      const role = document.getElementById('sync-role').value;
+      if (!code) return showToast('Masukkan Kode Toko terlebih dahulu.', 'error');
+      await updateData('settings', { key: 'sync_store_code', value: code });
+      await updateData('settings', { key: 'sync_role', value: role });
+      await refreshState();
+      await window.startCloudSync(code, role);
+      showToast(`Sinkronisasi aktif untuk toko ${code}!`);
+    };
+
+    window.disconnectSync = async function() {
+      stopListeners();
+      activeStoreCode = '';
+      await updateData('settings', { key: 'sync_store_code', value: '' });
+      await refreshState();
+      updateSyncBadge('offline', 'Tidak Aktif');
+      showToast('Sinkronisasi diputus.');
+    };
+  </script>
+</body>
+</html>
