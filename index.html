@@ -263,9 +263,17 @@
             <h2 class="text-xl md:text-2xl font-bold text-slate-900">Laporan Keuangan</h2>
             <p class="text-sm text-slate-500">Rekap omzet, diskon, biaya antar-jemput, pengeluaran & laba bersih.</p>
           </div>
-          <button onclick="exportReportCSV()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm">
-            Unduh Rekap CSV
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportReportPDF()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs sm:text-sm shadow-sm active:scale-95 transition">
+              Unduh PDF
+            </button>
+            <button onclick="exportReportExcel()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm active:scale-95 transition">
+              Unduh Excel
+            </button>
+            <button onclick="exportReportCSV()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm shadow-sm active:scale-95 transition">
+              CSV
+            </button>
+          </div>
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end gap-3">
@@ -1678,6 +1686,173 @@
       a.href = URL.createObjectURL(blob);
       a.download = `laporan-laundry-fresh-${todayStr()}.csv`;
       a.click();
+    }
+
+    function exportReportExcel() {
+      const { orders, expenses } = getFilteredReportData();
+      const start = document.getElementById('report-start').value || 'Awal';
+      const end = document.getElementById('report-end').value || 'Sekarang';
+      const paidOrders = orders.filter(o => o.paymentStatus === 'Lunas');
+      const grossRevenue = paidOrders.reduce((a, b) => a + b.totalPrice, 0);
+      const totalExpense = expenses.reduce((a, b) => a + b.amount, 0);
+      const netProfit = grossRevenue - totalExpense;
+      const shopName = state.settings.shop_name || 'Laundry Fresh';
+
+      const orderRows = orders.map(o => `
+        <tr>
+          <td>${o.invoiceNo}</td>
+          <td>${o.orderDate}</td>
+          <td>${o.customerName}</td>
+          <td>${o.subtotal || 0}</td>
+          <td>${o.discount || 0}</td>
+          <td>${o.deliveryFee || 0}</td>
+          <td>${o.totalPrice || 0}</td>
+          <td>${o.paymentStatus}</td>
+          <td>${o.orderStatus}</td>
+        </tr>
+      `).join('');
+
+      const expRows = expenses.map(e => `
+        <tr>
+          <td>${e.date}</td>
+          <td>${e.category}</td>
+          <td>${e.description}</td>
+          <td>${e.amount || 0}</td>
+        </tr>
+      `).join('');
+
+      const html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="utf-8"><style>
+          table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 12px; margin-bottom: 16px; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+          th { background-color: #0284c7; color: #ffffff; font-weight: bold; }
+          .summary td { font-weight: bold; background-color: #f1f5f9; }
+        </style></head>
+        <body>
+          <h2>Laporan Keuangan - ${shopName}</h2>
+          <p>Periode: ${start} s/d ${end}</p>
+          <table>
+            <tr class="summary"><td>Omzet Lunas</td><td>${grossRevenue}</td><td>Total Pengeluaran</td><td>${totalExpense}</td><td>Laba Bersih</td><td>${netProfit}</td></tr>
+          </table>
+          <h3>Rincian Transaksi Order</h3>
+          <table>
+            <thead><tr><th>No. Nota</th><th>Tanggal</th><th>Pelanggan</th><th>Subtotal</th><th>Diskon</th><th>Antar-Jemput</th><th>Total</th><th>Pembayaran</th><th>Status</th></tr></thead>
+            <tbody>${orderRows || '<tr><td colspan="9">Tidak ada transaksi</td></tr>'}</tbody>
+          </table>
+          <h3>Rincian Pengeluaran Operasional</h3>
+          <table>
+            <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th></tr></thead>
+            <tbody>${expRows || '<tr><td colspan="4">Tidak ada pengeluaran</td></tr>'}</tbody>
+          </table>
+        </body></html>
+      `;
+
+      const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `laporan-keuangan-${todayStr()}.xls`;
+      a.click();
+      showToast('Laporan Excel (.xls) berhasil diunduh!');
+    }
+
+    function exportReportPDF() {
+      const { orders, expenses } = getFilteredReportData();
+      const start = document.getElementById('report-start').value || 'Awal';
+      const end = document.getElementById('report-end').value || 'Sekarang';
+      const paidOrders = orders.filter(o => o.paymentStatus === 'Lunas');
+      const grossRevenue = paidOrders.reduce((a, b) => a + b.totalPrice, 0);
+      const totalExpense = expenses.reduce((a, b) => a + b.amount, 0);
+      const netProfit = grossRevenue - totalExpense;
+      const shopName = state.settings.shop_name || 'Laundry Fresh';
+      const unpaidTotal = orders.filter(o => o.paymentStatus !== 'Lunas').reduce((a, b) => a + b.totalPrice, 0);
+
+      const orderRows = orders.map(o => `
+        <tr>
+          <td>${o.invoiceNo}</td>
+          <td>${o.orderDate}</td>
+          <td>${o.customerName}</td>
+          <td style="text-align:right">${rp(o.totalPrice)}</td>
+          <td>${o.paymentStatus}</td>
+          <td>${o.orderStatus}</td>
+        </tr>
+      `).join('');
+
+      const expRows = expenses.map(e => `
+        <tr>
+          <td>${e.date}</td>
+          <td>${e.category}</td>
+          <td>${e.description}</td>
+          <td style="text-align:right">${rp(e.amount)}</td>
+        </tr>
+      `).join('');
+
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (!printWin) {
+        return showToast('Popup diblokir browser. Izinkan popup untuk mencetak/simpan PDF.', 'error');
+      }
+
+      printWin.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+          <meta charset="UTF-8">
+          <title>Laporan Keuangan ${shopName} (${start} s/d ${end})</title>
+          <style>
+            @page { size: A4; margin: 15mm; }
+            body { font-family: Arial, sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+            .header { border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .header h1 { margin: 0; font-size: 20px; color: #0284c7; }
+            .header p { margin: 2px 0 0; font-size: 11px; color: #475569; }
+            .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+            .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; background: #f8fafc; }
+            .kpi-box span { display: block; font-size: 10px; color: #64748b; }
+            .kpi-box strong { font-size: 14px; color: #0f172a; }
+            h3 { margin: 16px 0 8px; font-size: 13px; color: #0f172a; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+            th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+            th { background: #f1f5f9; font-weight: bold; }
+            .footer { margin-top: 24px; font-size: 10px; color: #64748b; text-align: right; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h1>${shopName}</h1>
+              <p>${state.settings.shop_address || ''} ${state.settings.shop_phone ? '• WA: ' + state.settings.shop_phone : ''}</p>
+            </div>
+            <div style="text-align:right">
+              <strong>LAPORAN KEUANGAN</strong>
+              <p>Periode: ${start} s/d ${end}</p>
+            </div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-box"><span>Omzet Lunas</span><strong>${rp(grossRevenue)}</strong></div>
+            <div class="kpi-box"><span>Total Pengeluaran</span><strong>${rp(totalExpense)}</strong></div>
+            <div class="kpi-box"><span>Laba Bersih</span><strong>${rp(netProfit)}</strong></div>
+            <div class="kpi-box"><span>Piutang (Belum Lunas)</span><strong>${rp(unpaidTotal)}</strong></div>
+          </div>
+          <h3>Rincian Transaksi Order (${orders.length})</h3>
+          <table>
+            <thead><tr><th>No. Nota</th><th>Tanggal</th><th>Pelanggan</th><th style="text-align:right">Total</th><th>Pembayaran</th><th>Status</th></tr></thead>
+            <tbody>${orderRows || '<tr><td colspan="6" style="text-align:center">Tidak ada transaksi</td></tr>'}</tbody>
+          </table>
+          <h3>Rincian Pengeluaran Operasional (${expenses.length})</h3>
+          <table>
+            <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th style="text-align:right">Nominal</th></tr></thead>
+            <tbody>${expRows || '<tr><td colspan="4" style="text-align:center">Tidak ada pengeluaran</td></tr>'}</tbody>
+          </table>
+          <div class="footer">Dicetak pada ${new Date().toLocaleString('id-ID')}</div>
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+            };
+          <\/script>
+        </body>
+        </html>
+      `);
+      printWin.document.close();
     }
 
     /* ================= PENGATURAN & BACKUP ================= */
